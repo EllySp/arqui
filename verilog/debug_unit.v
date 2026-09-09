@@ -57,24 +57,24 @@ localparam CMD_DUMP = 8'h44;   // 'D'
 localparam CMD_RST  = 8'h52;   // 'R'
 
 // ------------------------- estados --------------------------
-localparam ST_IDLE       = 4'd0;
+localparam ST_IDLE       = 4'd0;   // esperando un comando por UART
 localparam ST_LOAD_N     = 4'd1;   // recibiendo los 4 bytes de N
 localparam ST_LOAD_DATA  = 4'd2;   // recibiendo el programa
-localparam ST_RUN_CONT   = 4'd3;   // corriendo continuo
-localparam ST_STEP       = 4'd4;   // pulso de 1 ciclo
+localparam ST_RUN_CONT   = 4'd3;   // corriendo programa continuo
+localparam ST_STEP       = 4'd4;   // corriendo un ciclo del programa
 localparam ST_DUMP_LATCH = 4'd5;   // captura la palabra a enviar
 localparam ST_DUMP_SEND  = 4'd6;   // dispara el envio de un byte
 localparam ST_DUMP_WAIT  = 4'd7;   // espera tx_done
 localparam ST_RESET      = 4'd8;   // pulso de reset del procesador
 
 reg [3:0]  state;
-reg [31:0] instr_count;     // instrucciones que faltan recibir
+reg [31:0] instr_count;     // instrucciones que faltan recibir (N)
 reg [31:0] load_addr;       // direccion (palabra) donde escribir
 reg [1:0]  byte_idx;        // byte actual dentro de una palabra
 reg [23:0] load_shift;      // bytes ya recibidos de la palabra en carga
 reg [7:0]  word_idx;        // palabra actual del dump
 reg [31:0] tx_shift;        // palabra que se esta transmitiendo
-reg [4:0]  n_bytes;         // contador de bytes de N recibidos
+reg [2:0]  n_bytes;         // contador de bytes de N recibidos
 
 always @(posedge clk) begin
     if (reset) begin
@@ -93,7 +93,7 @@ always @(posedge clk) begin
         load_shift   <= 24'd0;
         word_idx     <= 8'd0;
         tx_shift     <= 32'd0;
-        n_bytes      <= 5'd0;
+        n_bytes      <= 2'd0;
     end else begin
         // valores por defecto en cada ciclo (se pisan segun el estado)
         tx_start   <= 1'b0;
@@ -112,6 +112,7 @@ always @(posedge clk) begin
                             state       <= ST_LOAD_N;
                         end
                         CMD_CONT: begin
+                            proc_reset <= 1'b1;
                             state <= ST_RUN_CONT;
                         end
                         CMD_STEP: begin
@@ -136,9 +137,10 @@ always @(posedge clk) begin
             // ------------- recibir N (4 bytes, LSB primero) -------------
             ST_LOAD_N: begin
                 if (rx_done) begin
+                    // Queda instr_count = {rx[3], rx[2], rx[1], rx[0]}
                     instr_count <= {rx_data, instr_count[31:8]};
                     n_bytes     <= n_bytes + 1;
-                    if (n_bytes == 5'd3) begin
+                    if (n_bytes == 2'd3) begin
                         load_addr  <= 32'd0;
                         byte_idx   <= 2'd0;
                         load_shift <= 24'd0;
@@ -160,8 +162,7 @@ always @(posedge clk) begin
                         load_shift <= 24'd0;
                         if (instr_count == 32'd1)
                             state <= ST_RESET;   // fin de carga: reset y listo
-                        else
-                            instr_count <= instr_count - 1;
+                        instr_count <= instr_count - 1;
                     end else begin
                         load_shift <= {rx_data, load_shift[23:8]};
                         byte_idx   <= byte_idx + 1;
@@ -212,11 +213,13 @@ always @(posedge clk) begin
                         if (word_idx == DUMP_WORDS - 1) begin
                             state <= ST_IDLE;             // termino el dump
                         end else begin
+                            // siguiente palabra
                             word_idx   <= word_idx + 1;
                             debug_addr <= debug_addr + 1;
                             state      <= ST_DUMP_LATCH;
                         end
                     end else begin
+                        // siguiente byte
                         byte_idx <= byte_idx + 1;
                         state    <= ST_DUMP_SEND;
                     end
