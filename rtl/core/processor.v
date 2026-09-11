@@ -1,3 +1,4 @@
+`include "debug_map.vh"
 `timescale 1ns / 1ps
 // ============================================================================
 // PROCESSOR: pipeline RV32I de 5 etapas (IF - ID - EX - MEM - WB)
@@ -420,52 +421,34 @@ assign halt_done = mem_wb_halt;
 // ==========================================================================
 // ==================== MUX DE LECTURA PARA DEBUG UNIT ======================
 // ==========================================================================
-// Mapa de direcciones (palabras de 32 bits):
-//   0 .. 31  -> x0 .. x31
-//   32.. 63  -> memoria de datos, palabras 0..31 (primeros 128 bytes)
-//   64       -> PC actual
-//   65       -> IF/ID: PC
-//   66       -> IF/ID: instruccion
-//   67       -> ID/EX: PC
-//   68       -> ID/EX: dato rs1
-//   69       -> ID/EX: dato rs2
-//   70       -> ID/EX: inmediato
-//   71       -> ID/EX: control empaquetado
-//   72       -> EX/MEM: resultado ALU
-//   73       -> EX/MEM: dato de store
-//   74       -> EX/MEM: control empaquetado
-//   75       -> MEM/WB: resultado ALU
-//   76       -> MEM/WB: dato leido de memoria
-//   77       -> WB: dato final que vuelve al banco
-// ==========================================================================
 always @(*) begin
-    if (debug_addr < 8'd32)
+    if (debug_addr >= `DEB_MAP_REGS_ADDR_LO && debug_addr <= `DEB_MAP_REGS_ADDR_HI)
         debug_data = rf_debug_data;
-    else if (debug_addr < 8'd64)
+    else if (debug_addr >= `DEB_MAP_MEM_ADDR_LO && debug_addr <= `DEB_MAP_MEM_ADDR_HI)
         debug_data = dmem_debug_rdata;
     else begin
         case (debug_addr)
-            8'd64:   debug_data = pc;
-            8'd65:   debug_data = if_id_pc;
-            8'd66:   debug_data = if_id_instr;
-            8'd67:   debug_data = id_ex_pc;
-            8'd68:   debug_data = id_ex_rs1_data;
-            8'd69:   debug_data = id_ex_rs2_data;
-            8'd70:   debug_data = id_ex_imm;
-            8'd71:   debug_data = {19'd0,
+            `DEB_MAP_PC:   debug_data = pc;
+            `DEB_MAP_IF_ID_PC:   debug_data = if_id_pc;
+            `DEB_MAP_IF_ID_INST:   debug_data = if_id_instr;
+            `DEB_MAP_ID_EX_PC:   debug_data = id_ex_pc;
+            `DEB_MAP_ID_EX_RS1:   debug_data = id_ex_rs1_data;
+            `DEB_MAP_ID_EX_RS2:   debug_data = id_ex_rs2_data;
+            `DEB_MAP_ID_EX_IMM:   debug_data = id_ex_imm;
+            `DEB_MAP_ID_EX_CTRL:   debug_data = {19'd0,
                                    id_ex_halt, id_ex_is_jalr, id_ex_jump,
                                    id_ex_branch, id_ex_mem_to_reg,
                                    id_ex_reg_write, id_ex_mem_write,
                                    id_ex_mem_read, id_ex_alu_src, id_ex_alu_op};
-            8'd72:   debug_data = ex_mem_alu_result;
-            8'd73:   debug_data = ex_mem_rs2_data;
-            8'd74:   debug_data = {22'd0, ex_mem_rd,
+            `DEB_MAP_EX_MEM_ALU:   debug_data = ex_mem_alu_result;
+            `DEB_MAP_EX_MEM_STR:   debug_data = ex_mem_rs2_data;
+            `DEB_MAP_EX_MEM_CTRL:   debug_data = {22'd0, ex_mem_rd,
                                    ex_mem_halt, ex_mem_mem_to_reg,
                                    ex_mem_reg_write, ex_mem_mem_write,
                                    ex_mem_mem_read};
-            8'd75:   debug_data = mem_wb_alu_result;
-            8'd76:   debug_data = mem_wb_mem_data;
-            8'd77:   debug_data = wb_write_data;
+            `DEB_MAP_MEM_WB_ALU:   debug_data = mem_wb_alu_result;
+            `DEB_MAP_MEM_WB_MEM:   debug_data = mem_wb_mem_data;
+            `DEB_MAP_WB:   debug_data = wb_write_data;
             default: debug_data = 32'hDEAD_BEEF;
         endcase
     end
