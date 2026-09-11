@@ -331,31 +331,6 @@ ciclos, y la ventaja crece cuanto más largo es el programa (el llenado se amort
 (Los ns del monociclo son una estimación para la comparación conceptual; los del
 pipeline salen del timing report real, sección 32.)
 
-### 2B.8. De tu programa al silicio: la cadena completa (Clase 2)
-
-Tus apuntes de Clase 2 describen la cadena clásica: **C → compilador → assembly →
-assembler → lenguaje máquina → memoria → procesador**. En este TP la cadena es la
-misma, acortada a mano:
-
-```
-vos escribís el .asm        <- rol del programador (y del compilador si escribieras C)
-assembler.py                <- rol del ASSEMBLER: traduce mnemónicos + resuelve
-                               etiquetas (como un linker de 1 solo archivo, con
-                               direcciones absolutas desde 0)
-interface.py + UART         <- rol del LOADER: carga el binario en memoria
-processor.v                 <- la máquina que ejecuta
-```
-
-**Precisión sobre el ISA:** RV32I completo tiene 47 instrucciones base. Este TP
-implementa **37 + halt** (las que pide la consigna): 10 R-type, 9 I-ALU, 5 loads,
-3 stores, 2 branches, jal, jalr, lui, + halt (opcode de ecall reusado). Quedan fuera
-(a propósito): `auipc`, `blt/bltu/bge/bgeu`, `fence`, `ecall/ebreak` reales y los
-CSR. Detalle fino: los accesos **desalineados** (ej. `lw` a una dirección no múltiplo
-de 4) en este diseño funcionan naturalmente porque la dmem es un array de bytes; en
-RV32I real no están garantizados (pueden trap o emulación). No afecta a los programas
-de prueba, que son alineados.
-
----
 
 ## 3. ARQUITECTURA GENERAL (BIG PICTURE)
 
