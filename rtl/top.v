@@ -7,24 +7,23 @@
 // El clock entra de la placa y va DIRECTO a todos los modulos: en ninguna
 // parte se corta ni se multiplexa (consigna). Lo unico que se habilita o no
 // es el AVANCE del datapath (clock_enable), que es logica comun, no clock.
-//
-// OJO con CLOCK_FREQ: tiene que coincidir con el clock real de tu placa
-// (Basys3 = 100 MHz; si en el TP2 usaron 50 MHz puede ser por Clock Wizard
-// o por la placa). Si no coincide, el baudrate queda corrido y no anda nada.
 // ============================================================================
 module top #(
     parameter CLOCK_FREQ = 50000000,
     parameter BAUD_RATE  = 19200
 )(
     input        clk,
-    input        reset,        // boton de reset del sistema
+    input        reset,
     input        uart_rx_pin,
     output       uart_tx_pin,
-    output [3:0] leds          // estado basico (opcional pero util)
+    output [3:0] leds          // estado basico
 );
 
 // ---------------------------- UART ---------------------------------------
+
+/// s_tick - Ticks generados por baud_rate_generator
 wire s_tick;
+/// brg    - Generador de ticks a frecuencia deseada
 baud_rate_generator #(
     .CLOCK_FREQ (CLOCK_FREQ),
     .BAUD_RATE  (BAUD_RATE)
@@ -34,8 +33,11 @@ baud_rate_generator #(
     .tick  (s_tick)
 );
 
+/// rx_data - Datos recividos por UART
 wire [7:0] rx_data;
+/// rx_done - Indica cuando rx_data se puede leer
 wire       rx_done;
+/// uart_receiver - Receptor UART
 uart_rx #(
     .DATA_BITS (8),
     .SB_TICK   (16)
@@ -48,8 +50,12 @@ uart_rx #(
     .rx_done_tick (rx_done)
 );
 
+/// tx_data  - Guarda los datos a transmitir por UART
 wire [7:0] tx_data;
+/// tx_start - Indica cuando iniciar una transmisión
+/// tx_done  - Indica cuando una transmisión finalizó
 wire       tx_start, tx_done;
+/// uart_transmitter - Transmisor UART
 uart_tx #(
     .DATA_BITS (8),
     .SB_TICK   (16)
@@ -64,9 +70,20 @@ uart_tx #(
 );
 
 // ----------------------- DEBUG UNIT + PROCESSOR --------------------------
+
+/// proc_reset   - Si 1, la CPU debe limpiar su estado (PC=0, Latches vacios)
+/// clock_enable - Utilizado para detener el procesamiento luego de un HALT
+/// halt_done    - Indica cuando HALT llegó a la etapa de WB
 wire        proc_reset, clock_enable, halt_done;
+/// imem_we      - "Instruction Memory Write Enable"
+///                coordina escrituras en la memoria de instrucciones
 wire        imem_we;
+/// imem_waddr   - Indica la dirección de la memoria de instrucciones en 
+///                la que se desea escribir.
+/// imem_wdata   - Datos que se desan escribir en la memoria de instrucciones
 wire [31:0] imem_waddr, imem_wdata;
+/// debug_addr   - Dirección de los datos que la debug_unit solicita
+/// debug_data   - Datos expuestos a la debug_unit para que sean transmitidos
 wire [7:0]  debug_addr;
 wire [31:0] debug_data;
 

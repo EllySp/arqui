@@ -1,6 +1,6 @@
 `timescale 1ns / 1ps
 // ============================================================================
-// Baud Rate Generator - mismo modulo del TP2 (sin tocar)
+// Baud Rate Generator - mismo modulo del TP2
 // Genera un tick a BAUD_RATE*16 Hz para el sobremuestreo de la UART.
 // ============================================================================
 module baud_rate_generator
@@ -12,6 +12,8 @@ module baud_rate_generator
     input reset,
     output reg tick
 );
+    //  DIVISOR Indica el número de ciclos de clock que debemos contar entre ticks
+    // para obtener el BAUD_RATE deseado
     localparam DIVISOR=CLOCK_FREQ/(BAUD_RATE*16)-1;
 
     reg [$clog2(DIVISOR)-1:0] counter_reg;

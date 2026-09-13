@@ -1,6 +1,6 @@
 `timescale 1ns / 1ps
 // ============================================================================
-// UART RX - mismo modulo del TP2 (sin tocar: ya esta probado)
+// UART RX - mismo modulo del TP2
 // Recibe 8 bits, sin paridad, 1 stop bit. s_tick = 16 ticks por bit.
 // ============================================================================
 module uart_rx #(
