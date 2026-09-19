@@ -1,4 +1,6 @@
+`include "mem_to_reg.vh"
 `include "debug_map.vh"
+`include "forward_from.vh"
 `timescale 1ns / 1ps
 // ============================================================================
 // PROCESSOR: pipeline RV32I de 5 etapas (IF - ID - EX - MEM - WB)
@@ -10,12 +12,9 @@
 // - Stall de 1 ciclo por load-use (hazard unit)
 // - Bypass WB -> ID dentro del banco de registros
 // - HALT viaja por el pipeline: cuando llega a WB, el pipeline quedo vacio
-// - clock_enable: TODO el datapath avanza solo cuando esta en 1.
-//   El clock nunca se corta (consigna): se habilita/inhibe el avance.
+// - clock_enable: el datapath avanza solo cuando esta en 1.
+//   El clock nunca se corta: se habilita/inhibe el avance.
 // - Mux de lectura para la debug unit: registros, memoria de datos y latches
-//
-// NOTA DE ESTILO: todos los wires se declaran primero (se evita el problema
-// de "uso antes de declarar" entre instancias).
 // ============================================================================
 module processor #(
     parameter IMEM_DEPTH = 256,                 // palabras (1 KB)
@@ -33,8 +32,6 @@ module processor #(
     output reg [31:0] debug_data,
     output            halt_done
 );
-
-localparam [6:0] OPC_HALT = 7'b1110011;
 
 // ==========================================================================
 // DECLARACION DE TODAS LAS SENALES (agrupadas por etapa)
@@ -168,7 +165,7 @@ assign id_rd       = if_id_instr[11:7];
 assign id_funct3   = if_id_instr[14:12];
 assign id_funct7_5 = if_id_instr[30];
 
-assign halt_in_id = (id_opcode == OPC_HALT);
+assign halt_in_id = (id_opcode == `OPC_HALT) || (halt_in_id && !reset);
 
 // Que formatos leen realmente cada fuente EN LA ETAPA EX:
 // - rs1 se usa en EX (direccion u operando): R, I-ALU, LOAD, STORE, BRANCH, JALR
@@ -177,15 +174,15 @@ assign halt_in_id = (id_opcode == OPC_HALT);
 // - rs2 se usa en EX: R-type y BRANCH (operando/comparando)
 //   Los STORE NO: el dato del store recien se necesita en MEM, y ahi lo
 //   cubre el forwarding MEM/WB -> MEM (store_fwd). Por eso lw;sw NO frena.
-assign id_uses_rs1 = (id_opcode == 7'b0110011) ||   // R-type
-                     (id_opcode == 7'b0010011) ||   // I-type ALU
-                     (id_opcode == 7'b0000011) ||   // load (base)
-                     (id_opcode == 7'b0100011) ||   // store (base)
-                     (id_opcode == 7'b1100011) ||   // branch
-                     (id_opcode == 7'b1100111);     // jalr (base)
+assign id_uses_rs1 = (id_opcode == `OPC_RTYPE)  ||   // R-type
+                     (id_opcode == `OPC_ITYPE)  ||   // I-type ALU
+                     (id_opcode == `OPC_LOAD)   ||   // load (base)
+                     (id_opcode == `OPC_STORE)  ||   // store (base)
+                     (id_opcode == `OPC_BRANCH) ||   // branch
+                     (id_opcode == `OPC_JALR);     // jalr (base)
 
-assign id_uses_rs2 = (id_opcode == 7'b0110011) ||   // R-type
-                     (id_opcode == 7'b1100011);     // branch
+assign id_uses_rs2 = (id_opcode == `OPC_RTYPE) ||   // R-type
+                     (id_opcode == `OPC_BRANCH);     // branch
 
 control_unit control (
     .opcode     (id_opcode),
@@ -296,11 +293,11 @@ forwarding_unit fwd_unit (
 );
 
 // muxes de forwarding sobre los operandos
-assign alu_a = (forward_a == 2'b10) ? ex_mem_alu_result :
-               (forward_a == 2'b01) ? wb_write_data    : id_ex_rs1_data;
+assign alu_a = (forward_a == `FW_EX_MEM) ? ex_mem_alu_result :
+               (forward_a == `FW_MEM_WB) ? wb_write_data    : id_ex_rs1_data;
 
-assign fwd_b = (forward_b == 2'b10) ? ex_mem_alu_result :
-               (forward_b == 2'b01) ? wb_write_data    : id_ex_rs2_data;
+assign fwd_b = (forward_b == `FW_EX_MEM) ? ex_mem_alu_result :
+               (forward_b == `FW_MEM_WB) ? wb_write_data    : id_ex_rs2_data;
 
 // mux registro / inmediato
 assign alu_b = id_ex_alu_src ? id_ex_imm : fwd_b;
@@ -409,8 +406,8 @@ mem_wb latch_mem_wb (
 // ==========================================================================
 // ============================ ETAPA WB ====================================
 // ==========================================================================
-assign wb_write_data = (mem_wb_mem_to_reg == 2'b00) ? mem_wb_alu_result :
-                       (mem_wb_mem_to_reg == 2'b01) ? mem_wb_mem_data  :
+assign wb_write_data = (mem_wb_mem_to_reg == `MTR_ALU) ? mem_wb_alu_result :
+                       (mem_wb_mem_to_reg == `MTR_MEM) ? mem_wb_mem_data  :
                                                       mem_wb_pc_plus4; // jal/jalr
 assign wb_rd        = mem_wb_rd;
 assign wb_reg_write = mem_wb_reg_write;

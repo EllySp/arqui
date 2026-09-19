@@ -24,10 +24,10 @@ localparam AW = $clog2(DEPTH_WORDS);                // bits de direccion de pala
 
 reg [31:0] mem [0:DEPTH_WORDS-1];
 
-// Precarga opcional para simulacion (comentar en el bitstream final;
-// en la FPGA el programa se carga por UART con la debug unit)
+// Precarga opcional para simulacion (comentar en el bitstream final)
 // initial $readmemh("program.hex", mem);
 
+// Descarta los 2 LSB de pc para asegurar que la lectura se alinee a palabras de 4 bytes
 assign instr = mem[pc[AW+1:2]];
 
 always @(posedge clk) begin
