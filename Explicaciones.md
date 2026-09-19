@@ -41,8 +41,24 @@ Toda la lógica de control de flujo (branches condicionales y saltos incondicion
 
 ### Bypass interno en el Register File
 
-Para resolver el riesgo estructural donde una instrucción intenta leer un registro en el exacto milisegundo en que otra lo está escribiendo (WB y ID operando simultáneamente), se implementó un comportamiento de escritura prioritaria (write-first) dentro del propio componente. Si la dirección de lectura coincide con la de escritura y la señal de habilitación está activa, un multiplexor combinacional interno devuelve directamente el dato entrante. Esto en teoria deberia aíslar la complejidad, eliminando la necesidad de crear un tercer nivel de forwarding externo.
+Para resolver el riesgo estructural donde una instrucción intenta leer un registro en el exacto milisegundo en que otra lo está escribiendo (WB y ID operando simultáneamente), se implementó un comportamiento de escritura prioritaria (write-first) dentro del propio componente. Si la dirección de lectura coincide con la de escritura y la señal de habilitación está activa, un multiplexor combinacional interno devuelve directamente el dato entrante. Esto en teoria deberia aíslar la complejidad, eliminando la necesidad de crear un tercer nivel de forwarding externo. Ademas fisicamente se crean dos puertos exclusivos para lectura asincronica y uno para escritura, por lo que los problemas solo se dan en el momento en que se detecta que se esta intentando leer un registro desactualizado y se aplica el bypass.
+
+Esto se hace para simplificar y evitar la tecnica que vimos en el teorico que decia que habia que escribir en el flanco de bajada y leer en el de subida. 
 
 ### Vaciado del pipeline con la instruccion de HALT
 
 La finalizacion de ejecución no opera cortando bruscamente la señal de reloj, sino a través de un opcode dedicado que se inyecta en el flujo. Al decodificarse en ID, bloquea inmediatamente el Program Counter para no introducir código basura, pero permite que las instrucciones útiles que lo preceden sigan avanzando. El HALT viaja pasivamente empujando los datos hasta llegar a WB, garantizando mecánicamente que todas las escrituras en memoria y registros hayan concluido antes de levantar la bandera de detención para el volcado serial.
+
+### DATAPATH
+
+El datapath que implementamos es el mismo que se vio en la teoria que es el siguiente:
+
+![datapath](images/datapath.png)
+
+### Modulo ALU, ALU CONTROL y Control Unit
+
+Ya esta bien explicado pero para un resumen mas facil:
+
+1) La Control Unit es la que "vive" fisicamente en la etapa ID, decodifica que tipo de operacion se tiene que hacer y ademas genera la signal que despues usan los latches posteriores. Como decodifica cada operacion? recibe el opcode y con un switch case directamente sabe el tipo de operacion.
+2) El ALU control recibe la salida de la control unit y decide que operacion se tiene que hacer en la alu.
+3) La ALU propiamente dicha recibe los parametros y ejecuta realmente la operacion
