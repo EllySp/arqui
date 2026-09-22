@@ -73,12 +73,13 @@ initial begin
     $display("halt_done alcanzado en ~%0d ciclos", timeout);
 
     // ---- verificaciones ----
+    check_reg(0, 32'd0);
     check_reg(1, 32'd5);
     check_reg(2, 32'd10);
     check_reg(3, 32'd15);
     check_reg(4, 32'd15);     // load con stall
     check_reg(5, 32'd20);     // load-use
-    check_reg(6, 32'd1);      # beq NO tomado, esta instruccion corre
+    check_reg(6, 32'd1);      // beq NO tomado, esta instruccion corre
     check_reg(7, 32'd7);
 
     // mem[0..3] = 15 (little-endian)

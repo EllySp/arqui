@@ -1,4 +1,5 @@
 `include "opcodes.vh"
+`include "mem_to_reg.vh"
 `timescale 1ns / 1ps
 // ============================================================================
 // Control Unit principal: decodifica el opcode y genera TODAS las senales
