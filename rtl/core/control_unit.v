@@ -1,5 +1,6 @@
 `include "opcodes.vh"
 `include "mem_to_reg.vh"
+`include "alu_control_op.vh"
 `timescale 1ns / 1ps
 // ============================================================================
 // Control Unit principal: decodifica el opcode y genera TODAS las senales
@@ -21,7 +22,7 @@ module control_unit (
 
 always @(*) begin
     // Valores por defecto = NOP (no escribe nada, no lee/escribe memoria)
-    alu_op     = 3'b000;
+    alu_op     = `ALU_C_ADD;
     alu_src    = 1'b0;
     mem_read   = 1'b0;
     mem_write  = 1'b0;
@@ -34,19 +35,19 @@ always @(*) begin
 
     case (opcode)
         `OPC_RTYPE: begin
-            alu_op     = 3'b010;
+            alu_op     = `ALU_C_RTYPE;
             alu_src    = 1'b0;
             reg_write  = 1'b1;
         end
 
         `OPC_ITYPE: begin
-            alu_op     = 3'b011;
+            alu_op     = `ALU_C_ITYPE;
             alu_src    = 1'b1;
             reg_write  = 1'b1;
         end
 
         `OPC_LOAD: begin
-            alu_op     = 3'b000;        // suma: base + offset
+            alu_op     = `ALU_C_ADD;        // suma: base + offset
             alu_src    = 1'b1;
             mem_read   = 1'b1;
             reg_write  = 1'b1;
@@ -54,13 +55,13 @@ always @(*) begin
         end
 
         `OPC_STORE: begin
-            alu_op     = 3'b000;        // suma: base + offset
+            alu_op     = `ALU_C_ADD;        // suma: base + offset
             alu_src    = 1'b1;
             mem_write  = 1'b1;
         end
 
         `OPC_BRANCH: begin
-            alu_op     = 3'b001;        // resta para comparar (flag zero)
+            alu_op     = `ALU_C_SUB;        // resta para comparar (flag zero)
             alu_src    = 1'b0;
             branch     = 1'b1;
         end
@@ -72,7 +73,7 @@ always @(*) begin
         end
 
         `OPC_JALR: begin
-            alu_op     = 3'b000;        // suma: rs1 + inmediato = target
+            alu_op     = `ALU_C_ADD;        // suma: rs1 + inmediato = target
             alu_src    = 1'b1;
             jump       = 1'b1;
             is_jalr    = 1'b1;
@@ -81,7 +82,7 @@ always @(*) begin
         end
 
         `OPC_LUI: begin
-            alu_op     = 3'b100;        // PASS_B: resultado = inmediato
+            alu_op     = `ALU_C_PASSB;        // PASS_B: resultado = inmediato
             alu_src    = 1'b1;
             reg_write  = 1'b1;
         end
