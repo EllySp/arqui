@@ -1,15 +1,22 @@
 `timescale 1ns / 1ps
 // ============================================================================
-// Memoria de datos, BYTE-addressable y little-endian.
-// - Escritura sincrona: sb / sh / sw segun funct3
-// - Lectura asincronica: lb / lh / lw / lbu / lhu segun funct3
-// - Puerto extra de lectura (por palabra alineada) para la DEBUG UNIT
+// Memoria de datos, BYTE-addressable y little-endian, organizada por PALABRA.
 //
-// Las direcciones se enmascaran al tamano de la memoria (wrap-around): si un
-// programa bugueado accede fuera de rango, no hay X en simulacion.
-//
-// La escritura esta ANDEADA con clock_enable: con el procesador frenado
-// la memoria no cambia.
+// - Un solo puerto de lectura asincronica, compartido en el tiempo entre el
+//   procesador (etapa MEM, cuando clock_enable = 1) y la Debug Unit (dump,
+//   con el procesador frenado). Como nunca acceden a la vez, no hay hazard
+//   estructural y no hace falta un segundo puerto fisico.
+// - Escritura sincrona con mascara de bytes derivada de funct3:
+//     sb -> 1 carril (cualquier direccion),
+//     sh -> 2 carriles (requiere addr[0] == 0),
+//     sw -> 4 carriles (requiere addr[1:0] == 0).
+
+// - La lectura arma una ventana de 2 palabras adyacentes, asi los loads
+//   (incluso desalineados) devuelven exactamente los mismos bytes que antes,
+//   con wrap-around natural al final de la memoria.
+
+// - Organizada asi + (* ram_style = "distributed" *) infiere LUTRAM en vez
+//   de miles de flip-flops + arboles de muxes gigantes.
 // ============================================================================
 module data_memory #(
     parameter DEPTH_BYTES = 1024                    // 1 KB
@@ -28,9 +35,10 @@ module data_memory #(
     output     [31:0]  debug_rdata
 );
 
-localparam AW = $clog2(DEPTH_BYTES);                // bits de direccion de byte
+localparam WORDS = DEPTH_BYTES / 4;               // 256 palabras
+localparam WW    = $clog2(WORDS);                 // bits de indice de palabra
 
-reg [7:0] mem [0:DEPTH_BYTES-1];
+(* ram_style = "distributed" *) reg [31:0] mem [0:WORDS-1];
 
 localparam F3_BYTE  = 3'b000;   // lb / sb
 localparam F3_HALF  = 3'b001;   // lh / sh
@@ -38,53 +46,55 @@ localparam F3_WORD  = 3'b010;   // lw / sw
 localparam F3_BYTEU = 3'b100;   // lbu
 localparam F3_HALFU = 3'b101;   // lhu
 
-// direcciones de cada byte de la palabra (con wrap natural por el ancho)
-wire [AW-1:0] a0 = addr[AW-1:0];
-wire [AW-1:0] a1 = a0 + 1;
-wire [AW-1:0] a2 = a0 + 2;
-wire [AW-1:0] a3 = a0 + 3;
+// ------------------------- puerto de lectura compartido --------------------
+// Corriendo lo usa el procesador; frenado, la debug unit.
+wire [31:0]   raddr = clock_enable ? addr : debug_addr;
+wire [WW-1:0] ridx  = raddr[WW+1:2];
+wire [WW-1:0] ridx1 = ridx + {{(WW-1){1'b0}}, 1'b1};   // palabra siguiente (wrap)
+wire [1:0]    roff  = raddr[1:0];
 
-wire [AW-1:0] d0 = debug_addr[AW-1:0];
-wire [AW-1:0] d1 = d0 + 1;
-wire [AW-1:0] d2 = d0 + 2;
-wire [AW-1:0] d3 = d0 + 3;
+wire [31:0] word0 = mem[ridx];
+wire [31:0] word1 = mem[ridx1];
 
-// ------------------------- escritura sincrona ------------------------------
-always @(posedge clk) begin
-    if (mem_write && clock_enable) begin
-        case (funct3)
-            F3_BYTE: begin
-                mem[a0] <= wdata[7:0];
-            end
-            F3_HALF: begin
-                mem[a0] <= wdata[7:0];
-                mem[a1] <= wdata[15:8];
-            end
-            F3_WORD: begin
-                mem[a0] <= wdata[7:0];
-                mem[a1] <= wdata[15:8];
-                mem[a2] <= wdata[23:16];
-                mem[a3] <= wdata[31:24];
-            end
-            default: ; // no escribe
-        endcase
-    end
-end
+// Ventana de 8 bytes: el byte i del resultado es el byte (raddr+i) de la
+// memoria. El indice angosto desborda solo -> mismo wrap que antes.
+wire [63:0] window = {word1, word0};
+wire [31:0] sel    = window >> {roff, 3'b000};
 
-// ------------------------- lectura asincronica -----------------------------
+// ------------------------- lectura del procesador --------------------------
 // little-endian: el byte menos significativo esta en la direccion mas baja
 always @(*) begin
     case (funct3)
-        F3_BYTE:  rdata = {{24{mem[a0][7]}}, mem[a0]};                 // lb
-        F3_HALF:  rdata = {{16{mem[a1][7]}}, mem[a1], mem[a0]};        // lh
-        F3_WORD:  rdata = {mem[a3], mem[a2], mem[a1], mem[a0]};        // lw
-        F3_BYTEU: rdata = {24'd0, mem[a0]};                            // lbu
-        F3_HALFU: rdata = {16'd0, mem[a1], mem[a0]};                   // lhu
-        default:  rdata = {mem[a3], mem[a2], mem[a1], mem[a0]};        // lw
+        F3_BYTE:  rdata = {{24{sel[7]}}, sel[7:0]};             // lb
+        F3_HALF:  rdata = {{16{sel[15]}}, sel[15:0]};           // lh
+        F3_WORD:  rdata = sel;                                  // lw
+        F3_BYTEU: rdata = {24'd0, sel[7:0]};                    // lbu
+        F3_HALFU: rdata = {16'd0, sel[15:0]};                   // lhu
+        default:  rdata = sel;                                  // lw
     endcase
 end
 
-// ------------------------- puerto de debug ---------------------------------
-assign debug_rdata = {mem[d3], mem[d2], mem[d1], mem[d0]};
+// ------------------------- lectura de debug --------------------------------
+// debug_addr siempre viene alineada: la palabra pedida es word0.
+assign debug_rdata = word0;
+
+// ------------------------- escritura con mascara de bytes ------------------
+wire [1:0]    woff          = addr[1:0];
+wire [WW-1:0] widx          = addr[WW+1:2];
+wire [31:0]   wdata_aligned = wdata << {woff, 3'b000};
+wire [3:0]    lane_en = (funct3 == F3_WORD) ? ((woff == 2'b00)   ? 4'b1111 : 4'b0000) :
+                        (funct3 == F3_HALF) ? ((woff[0] == 1'b0) ? (4'b0011 << woff) : 4'b0000) :
+                        (funct3 == F3_BYTE) ? (4'b0001 << woff) : 4'b0000;
+
+// La escritura esta vinculada con clock_enable: con el procesador frenado
+// la memoria no cambia.
+always @(posedge clk) begin
+    if (mem_write && clock_enable) begin
+        if (lane_en[0]) mem[widx][7:0]   <= wdata_aligned[7:0];
+        if (lane_en[1]) mem[widx][15:8]  <= wdata_aligned[15:8];
+        if (lane_en[2]) mem[widx][23:16] <= wdata_aligned[23:16];
+        if (lane_en[3]) mem[widx][31:24] <= wdata_aligned[31:24];
+    end
+end
 
 endmodule

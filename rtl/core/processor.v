@@ -165,7 +165,7 @@ assign id_rd       = if_id_instr[11:7];
 assign id_funct3   = if_id_instr[14:12];
 assign id_funct7_5 = if_id_instr[30];
 
-assign halt_in_id = (id_opcode == `OPC_HALT) || (halt_in_id && !reset);
+assign halt_in_id = (id_opcode == `OPC_HALT);
 
 // Que formatos leen realmente cada fuente EN LA ETAPA EX:
 // - rs1 se usa en EX (direccion u operando): R, I-ALU, LOAD, STORE, BRANCH, JALR
@@ -320,7 +320,7 @@ alu main_alu (
 // ---- resolucion de saltos y branches (en EX) ----
 assign pc_imm_target = id_ex_pc + id_ex_imm;               // branch y jal
 assign take_branch   = id_ex_branch &&
-                       (id_ex_funct3[0] ? !alu_zero : alu_zero);  // bne/beq
+                       (id_ex_funct3[0] ? !alu_zero : alu_zero);  // La pregunta del if es: la instruccion es BNE?
 
 assign pc_src = take_branch || id_ex_jump;
 

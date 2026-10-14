@@ -19,6 +19,24 @@ module top #(
     output [3:0] leds          // estado basico
 );
 
+// ---------------------------- Clocking Wizard ----------------------------
+// El oscilador de la placa es fijo a 100 MHz y el pipeline no cierra timing
+// a esa frecuencia (WNS = -3.1 ns). El MMCM genera sys_clk a 50 MHz, que es
+// el reloj que ve TODA la logica (y coincide con CLOCK_FREQ para la UART).
+// sys_reset mantiene todo en reset hasta que el MMCM engancha (locked).
+wire sys_clk;
+wire locked;
+wire sys_reset;
+
+clk_wiz_0 clk_mmcm (
+    .clk_in1  (clk),
+    .clk_out1 (sys_clk),
+    .reset    (reset),
+    .locked   (locked)
+);
+
+assign sys_reset = reset || !locked;
+
 // ---------------------------- UART ---------------------------------------
 
 /// s_tick - Ticks generados por baud_rate_generator
@@ -28,8 +46,8 @@ baud_rate_generator #(
     .CLOCK_FREQ (CLOCK_FREQ),
     .BAUD_RATE  (BAUD_RATE)
 ) brg (
-    .clk   (clk),
-    .reset (reset),
+    .clk   (sys_clk),
+    .reset (sys_reset),
     .tick  (s_tick)
 );
 
@@ -42,8 +60,8 @@ uart_rx #(
     .DATA_BITS (8),
     .SB_TICK   (16)
 ) uart_receiver (
-    .clk          (clk),
-    .reset        (reset),
+    .clk          (sys_clk),
+    .reset        (sys_reset),
     .rx_in        (uart_rx_pin),
     .s_tick       (s_tick),
     .rx_data      (rx_data),
@@ -60,8 +78,8 @@ uart_tx #(
     .DATA_BITS (8),
     .SB_TICK   (16)
 ) uart_transmitter (
-    .clk          (clk),
-    .reset        (reset),
+    .clk          (sys_clk),
+    .reset        (sys_reset),
     .d_in         (tx_data),
     .tx_start     (tx_start),
     .s_tick       (s_tick),
@@ -90,8 +108,8 @@ wire [31:0] debug_data;
 debug_unit #(
     .DUMP_WORDS (78)
 ) du (
-    .clk          (clk),
-    .reset        (reset),
+    .clk          (sys_clk),
+    .reset        (sys_reset),
     .rx_data      (rx_data),
     .rx_done      (rx_done),
     .tx_data      (tx_data),
@@ -111,8 +129,8 @@ processor #(
     .IMEM_DEPTH (256),
     .DMEM_DEPTH (1024)
 ) core (
-    .clk              (clk),
-    .reset            (reset || proc_reset),
+    .clk              (sys_clk),
+    .reset            (sys_reset || proc_reset),
     .clock_enable     (clock_enable),
     .imem_debug_we    (imem_we),
     .imem_debug_waddr (imem_waddr),
