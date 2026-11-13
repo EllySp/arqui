@@ -2,7 +2,7 @@
 `include "alu_opcodes.vh"
 `timescale 1ns / 1ps
 // ============================================================================
-// Testbench de la ALU control: prueba las 10 operaciones + flag zero
+// Testbench de la ALU control
 // ============================================================================
 module tb_alu_control;
 
