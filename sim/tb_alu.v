@@ -38,7 +38,7 @@ initial begin
     check(32'hF0F0, 32'h0FF0, `ALU_XOR, 32'hFF00);
     check(3, 4, `ALU_SLL, 48);
     check(32'h80000000, 4, `ALU_SRL, 32'h08000000);
-    check(32'h80000000, 4, `ALU_SRA, 32'hF8000000);  // replica el signo
+    check(32'h80080000, 4, `ALU_SRA, 32'hF8008000);  // replica el signo
     check(-5, 3, `ALU_SLT, 1);                       // signed: -5 < 3
     check(32'hFFFFFFFB, 3, `ALU_SLTU, 0);            // unsigned: 4294967291 > 3
     check(32'hAAAAAAAA, 32'h12345678, `ALU_PASS_B, 32'h12345678);

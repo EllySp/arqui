@@ -22,7 +22,7 @@ module instruction_memory #(
 
 localparam AW = $clog2(DEPTH_WORDS);                // bits de direccion de palabra
 
-reg [31:0] mem [0:DEPTH_WORDS-1];
+(* ram_style = "distributed" *) reg [31:0] mem [0:DEPTH_WORDS-1];
 
 // Precarga opcional para simulacion (comentar en el bitstream final)
 // initial $readmemh("program.hex", mem);
