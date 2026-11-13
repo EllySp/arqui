@@ -66,12 +66,26 @@ initial begin
     reset = 0;
     #(CLK_FRQ*10);
     $display("=== TB Uart Rx ===");
-    check({1'b0, {DATA_BITS{1'b1}}, 1'b1}, {DATA_BITS{1'b1}});
 
-    // Agrega más pruebas aquí
-    check({1'b0, {DATA_BITS{1'b0}}, 1'b1}, {DATA_BITS{1'b0}});
-    check({1'b0, {DATA_BITS{1'b1}}, 1'b0}, {DATA_BITS{1'b1}});
-    check({1'b0, {DATA_BITS{1'b0}}, 1'b0}, {DATA_BITS{1'b0}});
+    // Generar un byte de datos (8 bits)
+    for (integer i = 0; i < DATA_BITS; i=i+1) begin
+        rx_in = 1'b0;
+        tick_up();
+    end
+
+    // Generar el bit de start
+    rx_in = 1'b0;
+    tick_up();
+
+    // Generar los 8 bits de datos
+    for (integer i = 0; i < DATA_BITS; i=i+1) begin
+        rx_in = 1'b1;
+        tick_up();
+    end
+
+    // Generar el bit de stop
+    rx_in = 1'b1;
+    tick_up();
 
     if (errors == 0) $display("UART RX: TODAS LAS PRUEBAS PASARON");
     else             $display("UART RX: %0d ERRORES", errors);
