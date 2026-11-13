@@ -16,14 +16,12 @@ reg s_tick;
 wire [DATA_BITS-1:0] rx_data;
 wire reg rx_done_tick;
 
-
 initial begin 
     clk = 0;
     forever begin
         #CLK_FRQ clk = ~clk;
     end
 end
-
 
 uart_rx #(
     .DATA_BITS(DATA_BITS), .SB_TICK(SB_TICK)
@@ -36,11 +34,12 @@ integer errors = 0;
 
 task tick_up();
 begin
+    s_tick = 0;
     #CLK_FRQ;
     for (integer i = 0; i < SB_TICK; i=i+1) begin
-        s_tick = 0;
-        #CLK_FRQ;
         s_tick = 1;
+        #CLK_FRQ;
+        s_tick = 0;
         #CLK_FRQ;
     end
 end
@@ -68,6 +67,11 @@ initial begin
     #(CLK_FRQ*10);
     $display("=== TB Uart Rx ===");
     check({1'b0, {DATA_BITS{1'b1}}, 1'b1}, {DATA_BITS{1'b1}});
+
+    // Agrega más pruebas aquí
+    check({1'b0, {DATA_BITS{1'b0}}, 1'b1}, {DATA_BITS{1'b0}});
+    check({1'b0, {DATA_BITS{1'b1}}, 1'b0}, {DATA_BITS{1'b1}});
+    check({1'b0, {DATA_BITS{1'b0}}, 1'b0}, {DATA_BITS{1'b0}});
 
     if (errors == 0) $display("UART RX: TODAS LAS PRUEBAS PASARON");
     else             $display("UART RX: %0d ERRORES", errors);
