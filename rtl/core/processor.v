@@ -43,6 +43,8 @@ wire [31:0] pc_plus4;
 wire [31:0] if_instr;
 wire [31:0] next_pc;
 wire        pc_enable;
+wire        inconditional;
+wire [31:0] jal_target;
 
 // ---- IF/ID latch ----
 wire [31:0] if_id_pc, if_id_pc_plus4, if_id_instr;
@@ -114,7 +116,7 @@ wire [31:0] wb_write_data;
 // ============================ ETAPA IF ====================================
 // ==========================================================================
 assign pc_plus4  = pc + 32'd4;
-assign next_pc   = pc_src ? jump_target : pc_plus4;
+assign next_pc   = pc_src ? jump_target : inconditional ? jal_target : pc_plus4;
 // Si hay un salto/branch tomado (pc_src), el PC DEBE actualizarse aunque
 // en IF/ID haya un HALT del camino secuencial (ese HALT se flushea).
 // Si no priorizamos pc_src, un jalr justo antes de un halt en memoria
@@ -136,6 +138,9 @@ instruction_memory #(.DEPTH_WORDS(IMEM_DEPTH)) imem (
     .debug_waddr (imem_debug_waddr),
     .debug_wdata (imem_debug_wdata)
 );
+
+assign inconditional = (if_instr[6:0] == `OPC_JAL);
+assign jal_target = pc + {{11{if_instr[31]}}, if_instr[31], if_instr[19:12], if_instr[20], if_instr[30:21], 1'b0};
 
 // ============================ Latch IF/ID =================================
 // flush: salto tomado (mata lo que se busco de mas) o halt en ID (drenado)
@@ -318,15 +323,14 @@ alu main_alu (
 );
 
 // ---- resolucion de saltos y branches (en EX) ----
-assign pc_imm_target = id_ex_pc + id_ex_imm;               // branch y jal
+assign pc_imm_target = id_ex_pc + id_ex_imm;               // branch
 assign take_branch   = id_ex_branch &&
                        (id_ex_funct3[0] ? !alu_zero : alu_zero);  // La pregunta del if es: la instruccion es BNE?
 
-assign pc_src = take_branch || id_ex_jump;
+assign pc_src = take_branch || id_ex_is_jalr;
 
 // jalr: target = (rs1 + imm) con bit0 en 0 -> justo lo que calcula la ALU
-assign jump_target = id_ex_is_jalr ? {alu_result[31:1], 1'b0}
-                                   : pc_imm_target;
+assign jump_target = id_ex_is_jalr ? {alu_result[31:1], 1'b0} : pc_imm_target;
 
 // ============================ Latch EX/MEM ================================
 ex_mem latch_ex_mem (

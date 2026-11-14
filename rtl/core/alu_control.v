@@ -1,4 +1,5 @@
 `include "alu_control_op.vh"
+`include "alu_opcodes.vh"
 `timescale 1ns / 1ps
 // ============================================================================
 // ALU Control: traduce (alu_op, funct3, funct7[5]) al codigo de 4 bits de la ALU
