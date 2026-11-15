@@ -28,6 +28,9 @@ processor #(.IMEM_DEPTH(256), .DMEM_DEPTH(1024)) dut (
     .imem_debug_we    (1'b0),
     .imem_debug_waddr (32'd0),
     .imem_debug_wdata (32'd0),
+    .dmem_debug_we    (1'b0),
+    .dmem_debug_waddr (32'd0),
+    .dmem_debug_wdata (32'd0),
     .debug_addr       (8'd0),
     .debug_data       (),
     .halt_done        (halt_done)
@@ -35,6 +38,7 @@ processor #(.IMEM_DEPTH(256), .DMEM_DEPTH(1024)) dut (
 
 integer errors = 0;
 integer timeout;
+integer r;
 
 task check_reg(input [4:0] r, input [31:0] expected);
 begin
@@ -90,6 +94,18 @@ initial begin
         errors = errors + 1;
         $display("ERROR: mem[0] = %h (esperado 15)", dut.dmem.mem[0]);
     end
+
+    // Chequeo del reset: el PC y los registros tienen que quedar limpios 
+    reset = 1;
+    repeat (3) @(posedge clk);
+    reset = 0;
+    @(posedge clk);
+
+    if (dut.pc !== 32'd0) begin
+        errors = errors + 1;
+        $display("ERROR: PC = %h despues de reset (esperado 0)", dut.pc);
+    end
+    for (r = 1; r < 32; r = r + 1) check_reg(r, 32'd0);
 
     if (errors == 0) $display("PROCESADOR: TODAS LAS PRUEBAS PASARON");
     else             $display("PROCESADOR: %0d ERRORES", errors);

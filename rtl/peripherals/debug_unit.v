@@ -7,12 +7,15 @@
 //   'L' (0x4C) LOAD:  cargar programa. Protocolo:
 //             - 4 bytes: cantidad de instrucciones N (LSB primero)
 //             - N*4 bytes: las instrucciones (LSB primero cada una)
-//             Al terminar, resetea el procesador (PC=0, pipeline vacio).
-//   'C' (0x43) CONTINUO: corre el programa hasta el HALT y despues manda
-//             automaticamente el dump completo.
-//   'S' (0x53) STEP:   ejecuta UN ciclo de clock y manda el dump.
+//             Al terminar, limpia la dmem y resetea el procesador
+//             (PC=0, pipeline vacio, regfile en 0).
+//   'C' (0x43) CONTINUO: limpia la dmem, resetea el procesador y corre hasta
+//             el HALT; despues manda automaticamente el dump completo.
+//   'S' (0x53) STEP:   ejecuta UN ciclo de clock y manda el dump. Si el
+//             procesador ya esta detenido en HALT, solo manda el dump.
 //   'D' (0x44) DUMP:   manda el dump sin ejecutar nada.
-//   'R' (0x52) RESET:  resetea el procesador (PC=0, latches en NOP).
+//   'R' (0x52) RESET:  limpia la dmem y resetea el procesador
+//             (PC=0, latches en NOP, regfile en 0).
 //
 // DUMP: serie de palabras de 32 bits, LSB primero:
 //   palabras  0..31 -> registros x0..x31
@@ -25,7 +28,8 @@
 //   - step:     es un pulso de EXACTAMENTE 1 ciclo
 // ============================================================================
 module debug_unit #(
-    parameter DUMP_WORDS = 78
+    parameter DUMP_WORDS = 78,
+    parameter DMEM_WORDS = 256
 )(
     input             clk,
     input             reset,
@@ -46,7 +50,11 @@ module debug_unit #(
     output reg [31:0] imem_wdata,
     // lectura de estado
     output reg [7:0]  debug_addr,
-    input      [31:0] debug_data
+    input      [31:0] debug_data,
+    // limpieza de la memoria de datos
+    output reg        dmem_we,
+    output reg [31:0] dmem_waddr,
+    output reg [31:0] dmem_wdata
 );
 
 // ------------------------- comandos -------------------------
@@ -65,7 +73,7 @@ localparam ST_STEP       = 4'd4;   // corriendo un ciclo del programa
 localparam ST_DUMP_LATCH = 4'd5;   // captura la palabra a enviar
 localparam ST_DUMP_SEND  = 4'd6;   // dispara el envio de un byte
 localparam ST_DUMP_WAIT  = 4'd7;   // espera tx_done
-localparam ST_RESET      = 4'd8;   // pulso de reset del procesador
+localparam ST_CLEAR      = 4'd8;   // limpia dmem y resetea la CPU
 
 reg [3:0]  state;
 reg [31:0] instr_count;     // instrucciones que faltan recibir (N)
@@ -75,6 +83,8 @@ reg [23:0] load_shift;      // bytes ya recibidos de la palabra en carga
 reg [7:0]  word_idx;        // palabra actual del dump
 reg [31:0] tx_shift;        // palabra que se esta transmitiendo
 reg [2:0]  n_bytes;         // contador de bytes de N recibidos
+reg [31:0] clear_addr;      // palabra actual de la limpieza de dmem
+reg        after_clear_run; // al terminar de limpiar, arrancar continuo
 
 always @(posedge clk) begin
     if (reset) begin
@@ -94,11 +104,17 @@ always @(posedge clk) begin
         word_idx     <= 8'd0;
         tx_shift     <= 32'd0;
         n_bytes      <= 2'd0;
+        clear_addr   <= 32'd0;
+        after_clear_run <= 1'b0;
+        dmem_we      <= 1'b0;
+        dmem_waddr   <= 32'd0;
+        dmem_wdata   <= 32'd0;
     end else begin
         // valores por defecto en cada ciclo (se pisan segun el estado)
         tx_start   <= 1'b0;
         proc_reset <= 1'b0;
         imem_we    <= 1'b0;
+        dmem_we    <= 1'b0;
 
         case (state)
             // -------------------- espera de comando --------------------
@@ -112,14 +128,21 @@ always @(posedge clk) begin
                             state       <= ST_LOAD_N;
                         end
                         CMD_CONT: begin
-                            proc_reset <= 1'b1;
-                            state <= ST_RUN_CONT;
+                            clear_addr      <= 32'd0;
+                            after_clear_run <= 1'b1;
+                            state           <= ST_CLEAR;
                         end
                         CMD_STEP: begin
-                            // clock_enable en 1 durante el proximo ciclo:
-                            // el datapath avanza UN solo flanco
-                            clock_enable <= 1'b1;
-                            state        <= ST_STEP;
+                            if (halt_done) begin
+                                word_idx   <= 8'd0;
+                                debug_addr <= 8'd0;
+                                state      <= ST_DUMP_LATCH;
+                            end else begin
+                                // clock_enable en 1 durante el proximo ciclo:
+                                // el datapath avanza UN solo flanco
+                                clock_enable <= 1'b1;
+                                state        <= ST_STEP;
+                            end
                         end
                         CMD_DUMP: begin
                             word_idx   <= 8'd0;
@@ -127,7 +150,9 @@ always @(posedge clk) begin
                             state      <= ST_DUMP_LATCH;
                         end
                         CMD_RST: begin
-                            state <= ST_RESET;
+                            clear_addr      <= 32'd0;
+                            after_clear_run <= 1'b0;
+                            state           <= ST_CLEAR;
                         end
                         default: ; // comando desconocido: ignorar
                     endcase
@@ -160,8 +185,11 @@ always @(posedge clk) begin
                         load_addr  <= load_addr + 1;
                         byte_idx   <= 2'd0;
                         load_shift <= 24'd0;
-                        if (instr_count == 32'd1)
-                            state <= ST_RESET;   // fin de carga: reset y listo
+                        if (instr_count == 32'd1) begin
+                            clear_addr      <= 32'd0;
+                            after_clear_run <= 1'b0;
+                            state           <= ST_CLEAR;   // fin de carga: limpia y resetea
+                        end
                         instr_count <= instr_count - 1;
                     end else begin
                         load_shift <= {rx_data, load_shift[23:8]};
@@ -226,10 +254,22 @@ always @(posedge clk) begin
                 end
             end
 
-            // ------------------ reset del procesador --------------------
-            ST_RESET: begin
-                proc_reset <= 1'b1;
-                state      <= ST_IDLE;
+            // ------------- limpieza de dmem + reset de CPU --------------
+            ST_CLEAR: begin
+                proc_reset   <= 1'b1;
+                clock_enable <= 1'b0;
+                if (clear_addr == DMEM_WORDS) begin
+                    dmem_we <= 1'b0;
+                    if (after_clear_run)
+                        state <= ST_RUN_CONT;
+                    else
+                        state <= ST_IDLE;
+                end else begin
+                    dmem_we    <= 1'b1;
+                    dmem_waddr <= clear_addr;
+                    dmem_wdata <= 32'd0;
+                    clear_addr <= clear_addr + 1;
+                end
             end
 
             default: state <= ST_IDLE;

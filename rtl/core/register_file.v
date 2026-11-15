@@ -14,6 +14,7 @@
 // ============================================================================
 module register_file (
     input             clk,
+    input             reset,       // limpia todos los registros
     input             we,          // write enable (ya viene AND clock_enable)
     input      [4:0]  waddr,       // rd (desde MEM/WB)
     input      [31:0] wdata,       // dato a escribir
@@ -27,8 +28,7 @@ module register_file (
 
 reg [31:0] regs [0:31];
 
-// Inicializacion (solo tiene efecto en simulacion y al configurar la FPGA;
-// en hardware real el reset de registros lo hace el propio programa)
+// Inicializacion para simulacion y configuracion de la FPGA.
 integer i;
 initial begin
     for (i = 0; i < 32; i = i + 1)
@@ -37,7 +37,10 @@ end
 
 // Escritura sincrona. x0 jamas se escribe.
 always @(posedge clk) begin
-    if (we && (waddr != 5'd0))
+    if (reset) begin
+        for (i = 0; i < 32; i = i + 1)
+            regs[i] <= 32'd0;
+    end else if (we && (waddr != 5'd0))
         regs[waddr] <= wdata;
 end
 

@@ -27,6 +27,10 @@ module processor #(
     input             imem_debug_we,
     input      [31:0] imem_debug_waddr,
     input      [31:0] imem_debug_wdata,
+    // limpieza de la memoria de datos (debug unit)
+    input             dmem_debug_we,
+    input      [31:0] dmem_debug_waddr,
+    input      [31:0] dmem_debug_wdata,
     // lectura de estado (debug unit)
     input      [7:0]  debug_addr,
     output reg [31:0] debug_data,
@@ -205,6 +209,7 @@ control_unit control (
 
 register_file regfile (
     .clk        (clk),
+    .reset      (reset),
     .we         (wb_reg_write && clock_enable),
     .waddr      (wb_rd),
     .wdata      (wb_write_data),
@@ -383,7 +388,10 @@ data_memory #(.DEPTH_BYTES(DMEM_DEPTH)) dmem (
     .funct3       (ex_mem_funct3),
     .rdata        (dmem_rdata),
     .debug_addr   (dmem_debug_byte_addr),
-    .debug_rdata  (dmem_debug_rdata)
+    .debug_rdata  (dmem_debug_rdata),
+    .debug_we     (dmem_debug_we),
+    .debug_waddr  (dmem_debug_waddr),
+    .debug_wdata  (dmem_debug_wdata)
 );
 
 // ============================ Latch MEM/WB ================================
