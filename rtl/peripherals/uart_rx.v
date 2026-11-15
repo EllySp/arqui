@@ -71,8 +71,9 @@ module uart_rx #(
                             next_state          = ST_DATA;
                             next_s_tick_counter = 0;
                             next_bit_index      = 0;
-                        end else
+                        end else begin
                             next_state = ST_IDLE;
+                        end
                     end else begin
                         next_s_tick_counter = s_tick_counter_reg + 1;
                     end

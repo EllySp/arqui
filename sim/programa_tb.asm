@@ -14,4 +14,8 @@
     addi x6, x0, 1      # x6 = 1           (se ejecuta porque no salto)
 salto:
     addi x7, x0, 7      # x7 = 7
+    jal  x9, salto_2
+    addi x10, x7, 6
+salto_2:
+    xori x8, x7, 6
     halt

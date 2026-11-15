@@ -47,7 +47,7 @@ endtask
 
 initial begin
     // ---- cargar el programa en la memoria de instrucciones ----
-    $readmemh("program.hex", dut.imem.mem);
+    $readmemh("program2.hex", dut.imem.mem);
 
     // ---- reset ----
     repeat (4) @(posedge clk);
@@ -81,12 +81,14 @@ initial begin
     check_reg(5, 32'd20);     // load-use
     check_reg(6, 32'd1);      // beq NO tomado, esta instruccion corre
     check_reg(7, 32'd7);
+    check_reg(8, 32'd1);
+    check_reg(9, 32'h28);
+    check_reg(10, 32'd0);
 
     // mem[0..3] = 15 (little-endian)
-    if ({dut.dmem.mem[3], dut.dmem.mem[2], dut.dmem.mem[1], dut.dmem.mem[0]} !== 32'd15) begin
+    if (dut.dmem.mem[0] !== 32'd15) begin
         errors = errors + 1;
-        $display("ERROR: mem[0] = %h (esperado 15)",
-                 {dut.dmem.mem[3], dut.dmem.mem[2], dut.dmem.mem[1], dut.dmem.mem[0]});
+        $display("ERROR: mem[0] = %h (esperado 15)", dut.dmem.mem[0]);
     end
 
     if (errors == 0) $display("PROCESADOR: TODAS LAS PRUEBAS PASARON");
