@@ -82,6 +82,7 @@ wire        id_ex_flush;
 
 // ---- EX ----
 wire [1:0]  forward_a, forward_b;
+wire [31:0] ex_mem_fwd_data;
 wire [31:0] alu_a, fwd_b, alu_b, alu_result;
 wire [3:0]  alu_ctrl;
 wire        alu_zero;
@@ -296,18 +297,24 @@ forwarding_unit fwd_unit (
     .id_ex_rs2         (id_ex_rs2),
     .ex_mem_rd         (ex_mem_rd),
     .ex_mem_reg_write  (ex_mem_reg_write),
+    .ex_mem_mem_to_reg (ex_mem_mem_to_reg),
     .mem_wb_rd         (wb_rd),
     .mem_wb_reg_write  (wb_reg_write),
     .forward_a         (forward_a),
     .forward_b         (forward_b)
 );
 
-// muxes de forwarding sobre los operandos
-assign alu_a = (forward_a == `FW_EX_MEM) ? ex_mem_alu_result :
-               (forward_a == `FW_MEM_WB) ? wb_write_data    : id_ex_rs1_data;
+// jal/jalr escriben PC+4, no el resultado de la ALU: si hay que forwardear
+// desde EX/MEM, el dato valido depende de mem_to_reg.
+assign ex_mem_fwd_data = (ex_mem_mem_to_reg == `MTR_PC4) ? ex_mem_pc_plus4 :
+                                                            ex_mem_alu_result;
 
-assign fwd_b = (forward_b == `FW_EX_MEM) ? ex_mem_alu_result :
-               (forward_b == `FW_MEM_WB) ? wb_write_data    : id_ex_rs2_data;
+// muxes de forwarding sobre los operandos
+assign alu_a = (forward_a == `FW_EX_MEM) ? ex_mem_fwd_data :
+               (forward_a == `FW_MEM_WB) ? wb_write_data  : id_ex_rs1_data;
+
+assign fwd_b = (forward_b == `FW_EX_MEM) ? ex_mem_fwd_data :
+               (forward_b == `FW_MEM_WB) ? wb_write_data  : id_ex_rs2_data;
 
 // mux registro / inmediato
 assign alu_b = id_ex_alu_src ? id_ex_imm : fwd_b;

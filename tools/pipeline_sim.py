@@ -167,13 +167,17 @@ class Processor:
         store_data = wb_data if store_fwd else em["rs2d"]
 
         # ===== EX (comb) =====
-        fa = 2 if (em["reg_write"] and em["rd"] != 0 and em["rd"] == de["rs1"]) \
+        # EX/MEM solo tiene dato valido para ALU o PC+4 (jal/jalr). Para un
+        # load el dato aparece en MEM y lo cubren el stall y MEM/WB.
+        ex_mem_fwd = em["pc4"] if em["mem_to_reg"] == 2 else em["alu"]
+        ex_mem_ok = em["reg_write"] and em["mem_to_reg"] != 1
+        fa = 2 if (ex_mem_ok and em["rd"] != 0 and em["rd"] == de["rs1"]) \
             else 1 if (wb_we and wb_rd != 0 and wb_rd == de["rs1"]) else 0
-        fb = 2 if (em["reg_write"] and em["rd"] != 0 and em["rd"] == de["rs2"]) \
+        fb = 2 if (ex_mem_ok and em["rd"] != 0 and em["rd"] == de["rs2"]) \
             else 1 if (wb_we and wb_rd != 0 and wb_rd == de["rs2"]) else 0
 
-        alu_a = em["alu"] if fa == 2 else (wb_data if fa == 1 else de["rs1d"])
-        b_pre = em["alu"] if fb == 2 else (wb_data if fb == 1 else de["rs2d"])
+        alu_a = ex_mem_fwd if fa == 2 else (wb_data if fa == 1 else de["rs1d"])
+        b_pre = ex_mem_fwd if fb == 2 else (wb_data if fb == 1 else de["rs2d"])
         alu_b = de["imm"] if de["alu_src"] else b_pre
 
         op = alu_control(de["alu_op"], de["f3"], de["f7"])
