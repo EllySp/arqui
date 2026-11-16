@@ -20,12 +20,10 @@ salto:
     addi x10, x7, 6
 salto_2:
     xori x8, x7, 6
-    # --- Regresion: link de JAL usado inmediatamente en el target ---
     jal  x11, jal_link_target
     addi x12, x0, 111   # no debe ejecutarse
 jal_link_target:
     add  x13, x11, x0   # x13 = link de jal = 0x34 (52)
-    # --- Regresion: link de JALR ---
     addi x15, x0, 72    # 0x48 = direccion de jalr_link_target
     jalr x16, 0(x15)
     addi x17, x0, 111   # no debe ejecutarse
