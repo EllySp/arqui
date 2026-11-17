@@ -1,8 +1,10 @@
 # Programa de prueba para tb_processor.v
 # Cubre: ALU, forwarding (EX/MEM y MEM/WB), load-use stall, store,
-#        branch NO tomado, y halt.
+#        branch NO tomado, link de jal/jalr usado inmediatamente, y halt.
 # Resultados esperados:
 #   x1=5  x2=10  x3=15  x4=15  x5=20  x6=1  x7=7   mem[0]=15
+#   x9=0x28  x11=0x34  x13=0x34  x16=0x44  x18=0x44
+#   x10=x12=x17=0 (instrucciones saltadas)
 
     addi x1, x0, 5      # x1 = 5
     addi x2, x0, 10     # x2 = 10
@@ -18,4 +20,13 @@ salto:
     addi x10, x7, 6
 salto_2:
     xori x8, x7, 6
+    jal  x11, jal_link_target
+    addi x12, x0, 111   # no debe ejecutarse
+jal_link_target:
+    add  x13, x11, x0   # x13 = link de jal = 0x34 (52)
+    addi x15, x0, 72    # 0x48 = direccion de jalr_link_target
+    jalr x16, 0(x15)
+    addi x17, x0, 111   # no debe ejecutarse
+jalr_link_target:
+    add  x18, x16, x0   # x18 = link de jalr = 0x44 (68)
     halt

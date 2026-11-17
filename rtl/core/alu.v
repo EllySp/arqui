@@ -1,9 +1,6 @@
 `include "alu_opcodes.vh"
 `timescale 1ns / 1ps
-// ============================================================================
-// ALU de 32 bits para RV32I
-// Soporta las 10 operaciones del set + PASS_B (para LUI)
-// ============================================================================
+
 module alu (
     input      [31:0] in_a,        // operando A (rs1, ya forwardeado)
     input      [31:0] in_b,        // operando B (rs2 o inmediato)

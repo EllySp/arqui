@@ -9,8 +9,10 @@
 // Esto prueba: pipeline completo, forwarding, stalls, branches, memoria.
 // HACER ESTO ANTES DE SINTETIZAR. Si aca no anda, en la FPGA tampoco.
 //
-// El programa usado (sim/programa_tb.asm -> program.hex) deja:
+// El programa usado (sim/programa_tb.asm -> program2.hex) deja:
 //   x1=5  x2=10  x3=15  x4=15  x5=20  x6=1  x7=7  mem[0..3]=15
+//   x11=0x34  x13=0x34 (link de jal usado en EX)
+//   x16=0x44  x18=0x44 (link de jalr)
 // ============================================================================
 module tb_processor;
 
@@ -88,6 +90,13 @@ initial begin
     check_reg(8, 32'd1);
     check_reg(9, 32'h28);
     check_reg(10, 32'd0);
+    check_reg(11, 32'h34);    // link de jal en 0x30
+    check_reg(12, 32'd0);     // instruccion saltada por jal
+    check_reg(13, 32'h34);    // link usado inmediatamente en el target
+    check_reg(15, 32'h48);
+    check_reg(16, 32'h44);    // link de jalr en 0x40
+    check_reg(17, 32'd0);     // instruccion saltada por jalr
+    check_reg(18, 32'h44);    // link de jalr
 
     // mem[0..3] = 15 (little-endian)
     if (dut.dmem.mem[0] !== 32'd15) begin

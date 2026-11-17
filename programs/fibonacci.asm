@@ -1,7 +1,6 @@
 # ============================================================================
 # FIBONACCI: calcula los primeros 10 numeros y los guarda en memoria
 # mem[0], mem[4], ..., mem[36] = 0, 1, 1, 2, 3, 5, 8, 13, 21, 34
-# Usa: loop con branch, stores con forwarding, contador de direcciones
 # ============================================================================
 
     addi x5, x0, 0           # x5 = fib(i-2) = 0
@@ -19,6 +18,6 @@ loop:
     addi x8, x8, 1           # i++
     bne  x8, x7, loop        # repetir 10 veces
 
-    # al terminar, releer el ultimo valor para verificar en registros
+    # Cuando termina, releemos el ultimo valor para verificar en registros
     lw   x11, 36(x0)         # x11 = 34
     halt

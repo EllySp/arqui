@@ -5,12 +5,6 @@
 // - 2 puertos de lectura asincronica (rs1, rs2) para el datapath
 // - 1 puerto de escritura sincrona (desde WB)
 // - 1 puerto extra de lectura asincronica para la DEBUG UNIT
-//
-// DETALLE CLAVE: la lectura tiene "bypass" de la escritura. Si WB esta
-// escribiendo x5 en este mismo ciclo y ID quiere leer x5, le devolvemos
-// directamente el dato que se esta escribiendo. Esto evita un riesgo de
-// datos entre una instruccion en WB y otra en ID (distancia 3), sin tener
-// que escribir en el flanco negativo del clock.
 // ============================================================================
 module register_file (
     input             clk,
