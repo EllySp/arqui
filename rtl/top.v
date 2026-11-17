@@ -28,7 +28,7 @@ wire sys_clk;
 wire locked;
 wire sys_reset;
 
-clk_wiz_0 clk_mmcm (
+clk_wiz_1 clk_mmcm (
     .clk_in1  (clk),
     .clk_out1 (sys_clk),
     .reset    (reset),
@@ -100,13 +100,19 @@ wire        imem_we;
 ///                la que se desea escribir.
 /// imem_wdata   - Datos que se desan escribir en la memoria de instrucciones
 wire [31:0] imem_waddr, imem_wdata;
+/// dmem_we     - "Data Memory Write Enable" para la limpieza desde debug
+/// dmem_waddr  - dirección de palabra de la memoria de datos
+/// dmem_wdata  - dato a escribir durante la limpieza
+wire        dmem_we;
+wire [31:0] dmem_waddr, dmem_wdata;
 /// debug_addr   - Dirección de los datos que la debug_unit solicita
 /// debug_data   - Datos expuestos a la debug_unit para que sean transmitidos
 wire [7:0]  debug_addr;
 wire [31:0] debug_data;
 
 debug_unit #(
-    .DUMP_WORDS (78)
+    .DUMP_WORDS (78),
+    .DMEM_WORDS (256)
 ) du (
     .clk          (sys_clk),
     .reset        (sys_reset),
@@ -122,7 +128,10 @@ debug_unit #(
     .imem_waddr   (imem_waddr),
     .imem_wdata   (imem_wdata),
     .debug_addr   (debug_addr),
-    .debug_data   (debug_data)
+    .debug_data   (debug_data),
+    .dmem_we      (dmem_we),
+    .dmem_waddr   (dmem_waddr),
+    .dmem_wdata   (dmem_wdata)
 );
 
 processor #(
@@ -135,6 +144,9 @@ processor #(
     .imem_debug_we    (imem_we),
     .imem_debug_waddr (imem_waddr),
     .imem_debug_wdata (imem_wdata),
+    .dmem_debug_we    (dmem_we),
+    .dmem_debug_waddr (dmem_waddr),
+    .dmem_debug_wdata (dmem_wdata),
     .debug_addr       (debug_addr),
     .debug_data       (debug_data),
     .halt_done        (halt_done)

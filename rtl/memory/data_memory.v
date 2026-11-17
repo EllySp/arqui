@@ -32,7 +32,11 @@ module data_memory #(
     output reg [31:0]  rdata,
     // Puerto de la debug unit (lectura de palabra alineada)
     input      [31:0]  debug_addr,                  // direccion de BYTE (mult. de 4)
-    output     [31:0]  debug_rdata
+    output     [31:0]  debug_rdata,
+    // Puerto de la debug unit (escritura para limpieza)
+    input              debug_we,
+    input      [31:0]  debug_waddr,                 // direccion de PALABRA
+    input      [31:0]  debug_wdata
 );
 
 localparam WORDS = DEPTH_BYTES / 4;               // 256 palabras
@@ -86,10 +90,12 @@ wire [3:0]    lane_en = (funct3 == F3_WORD) ? ((woff == 2'b00)   ? 4'b1111 : 4'b
                         (funct3 == F3_HALF) ? ((woff[0] == 1'b0) ? (4'b0011 << woff) : 4'b0000) :
                         (funct3 == F3_BYTE) ? (4'b0001 << woff) : 4'b0000;
 
-// La escritura esta vinculada con clock_enable: con el procesador frenado
-// la memoria no cambia.
+// La escritura del procesador esta vinculada con clock_enable: con la CPU
+// frenada, solo el puerto de debug puede modificar la memoria.
 always @(posedge clk) begin
-    if (mem_write && clock_enable) begin
+    if (debug_we) begin
+        mem[debug_waddr[WW-1:0]] <= debug_wdata;
+    end else if (mem_write && clock_enable) begin
         if (lane_en[0]) mem[widx][7:0]   <= wdata_aligned[7:0];
         if (lane_en[1]) mem[widx][15:8]  <= wdata_aligned[15:8];
         if (lane_en[2]) mem[widx][23:16] <= wdata_aligned[23:16];
