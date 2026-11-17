@@ -75,6 +75,7 @@ reg [31:0] tx_shift;        // palabra que se esta transmitiendo
 reg [2:0]  n_bytes;         // contador de bytes de N recibidos
 reg [31:0] clear_addr;      // palabra actual de la limpieza de dmem
 reg        after_clear_run; // al terminar de limpiar, arrancar continuo
+reg        proc_halted;     // el ultimo run/step llego a HALT
 
 always @(posedge clk) begin
     if (reset) begin
@@ -96,6 +97,7 @@ always @(posedge clk) begin
         n_bytes      <= 2'd0;
         clear_addr   <= 32'd0;
         after_clear_run <= 1'b0;
+        proc_halted  <= 1'b0;
         dmem_we      <= 1'b0;
         dmem_waddr   <= 32'd0;
         dmem_wdata   <= 32'd0;
@@ -105,6 +107,11 @@ always @(posedge clk) begin
         proc_reset <= 1'b0;
         imem_we    <= 1'b0;
         dmem_we    <= 1'b0;
+
+        // halt_done es un pulso: recordarlo para que un STEP posterior
+        // no vuelva a ejecutar instrucciones posteriores al HALT.
+        if (halt_done)
+            proc_halted <= 1'b1;
 
         case (state)
             // -------------------- espera de comando --------------------
@@ -123,7 +130,7 @@ always @(posedge clk) begin
                             state           <= ST_CLEAR;
                         end
                         CMD_STEP: begin
-                            if (halt_done) begin
+                            if (proc_halted || halt_done) begin
                                 word_idx   <= 8'd0;
                                 debug_addr <= 8'd0;
                                 state      <= ST_DUMP_LATCH;
@@ -248,6 +255,7 @@ always @(posedge clk) begin
             ST_CLEAR: begin
                 proc_reset   <= 1'b1;
                 clock_enable <= 1'b0;
+                proc_halted  <= 1'b0;
                 if (clear_addr == DMEM_WORDS) begin
                     dmem_we <= 1'b0;
                     if (after_clear_run)
