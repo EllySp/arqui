@@ -4,9 +4,7 @@
 //
 //   PC (Python) <--UART--> DEBUG UNIT <--> PROCESSOR
 //
-// El clock entra de la placa y va DIRECTO a todos los modulos: en ninguna
-// parte se corta ni se multiplexa (consigna). Lo unico que se habilita o no
-// es el AVANCE del datapath (clock_enable), que es logica comun, no clock.
+// El clock entra de la placa y va DIRECTO a todos los modulos
 // ============================================================================
 module top #(
     parameter CLOCK_FREQ = 50000000,
@@ -20,10 +18,6 @@ module top #(
 );
 
 // ---------------------------- Clocking Wizard ----------------------------
-// El oscilador de la placa es fijo a 100 MHz y el pipeline no cierra timing
-// a esa frecuencia (WNS = -3.1 ns). El MMCM genera sys_clk a 50 MHz, que es
-// el reloj que ve TODA la logica (y coincide con CLOCK_FREQ para la UART).
-// sys_reset mantiene todo en reset hasta que el MMCM engancha (locked).
 wire sys_clk;
 wire locked;
 wire sys_reset;
@@ -93,18 +87,22 @@ uart_tx #(
 /// clock_enable - Utilizado para detener el procesamiento luego de un HALT
 /// halt_done    - Indica cuando HALT llegó a la etapa de WB
 wire        proc_reset, clock_enable, halt_done;
+
 /// imem_we      - "Instruction Memory Write Enable"
 ///                coordina escrituras en la memoria de instrucciones
 wire        imem_we;
+
 /// imem_waddr   - Indica la dirección de la memoria de instrucciones en 
 ///                la que se desea escribir.
 /// imem_wdata   - Datos que se desan escribir en la memoria de instrucciones
 wire [31:0] imem_waddr, imem_wdata;
+
 /// dmem_we     - "Data Memory Write Enable" para la limpieza desde debug
 /// dmem_waddr  - dirección de palabra de la memoria de datos
 /// dmem_wdata  - dato a escribir durante la limpieza
 wire        dmem_we;
 wire [31:0] dmem_waddr, dmem_wdata;
+
 /// debug_addr   - Dirección de los datos que la debug_unit solicita
 /// debug_data   - Datos expuestos a la debug_unit para que sean transmitidos
 wire [7:0]  debug_addr;
@@ -152,7 +150,7 @@ processor #(
     .halt_done        (halt_done)
 );
 
-// LEDs de estado (opcional): [0] corriendo, [1] halt alcanzado
+// LEDs de estado: [0] corriendo, [1] halt alcanzado
 assign leds = {2'b00, halt_done, clock_enable};
 
 endmodule

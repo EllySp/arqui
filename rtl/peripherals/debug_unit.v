@@ -2,30 +2,20 @@
 // ============================================================================
 // DEBUG UNIT
 //
-// FSM que maneja todo el sistema desde la PC por UART. Comandos (1 byte):
+// FSM que maneja todo el sistema desde la PC por UART. Implementamos
+// los siguientes comandos:
 //
 //   'L' (0x4C) LOAD:  cargar programa. Protocolo:
-//             - 4 bytes: cantidad de instrucciones N (LSB primero)
-//             - N*4 bytes: las instrucciones (LSB primero cada una)
-//             Al terminar, limpia la dmem y resetea el procesador
-//             (PC=0, pipeline vacio, regfile en 0).
 //   'C' (0x43) CONTINUO: limpia la dmem, resetea el procesador y corre hasta
 //             el HALT; despues manda automaticamente el dump completo.
-//   'S' (0x53) STEP:   ejecuta UN ciclo de clock y manda el dump. Si el
-//             procesador ya esta detenido en HALT, solo manda el dump.
+//   'S' (0x53) STEP:   ejecuta UN ciclo de clock y manda el dump. 
 //   'D' (0x44) DUMP:   manda el dump sin ejecutar nada.
 //   'R' (0x52) RESET:  limpia la dmem y resetea el procesador
-//             (PC=0, latches en NOP, regfile en 0).
 //
 // DUMP: serie de palabras de 32 bits, LSB primero:
 //   palabras  0..31 -> registros x0..x31
 //   palabras 32..63 -> memoria de datos (primeras 32 palabras)
 //   palabras 64..77 -> PC y latches del pipeline (ver processor.v)
-//
-// IMPORTANTE: el clock del procesador NUNCA se corta (consigna). Lo que se
-// maneja es clock_enable:
-//   - continuo: queda en 1 hasta que halt_done avisa que HALT llego a WB
-//   - step:     es un pulso de EXACTAMENTE 1 ciclo
 // ============================================================================
 module debug_unit #(
     parameter DUMP_WORDS = 78,

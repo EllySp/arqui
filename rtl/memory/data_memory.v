@@ -15,8 +15,9 @@
 //   (incluso desalineados) devuelven exactamente los mismos bytes que antes,
 //   con wrap-around natural al final de la memoria.
 
-// - Organizada asi + (* ram_style = "distributed" *) infiere LUTRAM en vez
-//   de miles de flip-flops + arboles de muxes gigantes.
+// (* ram_style = "distributed" *) es una directiva del compilador que le
+// dice al hardware que implemente el arreglo usando RAM distribuida,
+// Esto se conoce como LUTRAM (Look Up Table RAM)
 // ============================================================================
 module data_memory #(
     parameter DEPTH_BYTES = 1024                    // 1 KB
@@ -51,7 +52,9 @@ localparam F3_BYTEU = 3'b100;   // lbu
 localparam F3_HALFU = 3'b101;   // lhu
 
 // ------------------------- puerto de lectura compartido --------------------
-// Corriendo lo usa el procesador; frenado, la debug unit.
+// Cuando esta en Runtime lo usa el procesador
+// Cuando se frena lo usa la Debug Unit
+
 wire [31:0]   raddr = clock_enable ? addr : debug_addr;
 wire [WW-1:0] ridx  = raddr[WW+1:2];
 wire [WW-1:0] ridx1 = ridx + {{(WW-1){1'b0}}, 1'b1};   // palabra siguiente (wrap)
@@ -60,8 +63,7 @@ wire [1:0]    roff  = raddr[1:0];
 wire [31:0] word0 = mem[ridx];
 wire [31:0] word1 = mem[ridx1];
 
-// Ventana de 8 bytes: el byte i del resultado es el byte (raddr+i) de la
-// memoria. El indice angosto desborda solo -> mismo wrap que antes.
+// Ventana de 8 bytes: el byte i del resultado es el byte (raddr+i) de la memoria. 
 wire [63:0] window = {word1, word0};
 wire [31:0] sel    = window >> {roff, 3'b000};
 

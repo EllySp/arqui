@@ -1,10 +1,5 @@
 `timescale 1ns / 1ps
-// ============================================================================
-// Latch MEM/WB: lo ultimo antes de escribir el banco de registros.
-// La senal halt llega aca y ahi recien se considera "terminado" el programa:
-// cuando halt esta en WB, el resto del pipeline ya son burbujas -> pipeline
-// vacio, tal como pide la consigna.
-// ============================================================================
+
 module mem_wb (
     input             clk,
     input             reset,

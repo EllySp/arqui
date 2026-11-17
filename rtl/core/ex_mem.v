@@ -1,9 +1,5 @@
 `timescale 1ns / 1ps
-// ============================================================================
-// Latch EX/MEM: resultado de la ALU + dato de store + control de MEM/WB.
-// Aca no hay flush: la instruccion que esta en EX (aunque sea un branch
-// tomado o un jal) TIENE que seguir viajando (jal necesita llevar PC+4 a WB).
-// ============================================================================
+
 module ex_mem (
     input             clk,
     input             reset,

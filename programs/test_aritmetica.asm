@@ -1,9 +1,6 @@
 # ============================================================================
-# TEST 1: aritmetica basica, forwarding y stall
-# Verifica: add, sub, and, or, xor, sll, srl, sra, slt, sltu, addi...
-# Resultado esperado (verificado con pipeline_sim.py, 19 ciclos):
-#   x1=10  x2=20  x3=30  x4=-10  x5=0  x6=30  x7=30  x8=30720  x9=0
-#   x10=-8  x11=-1  x12=1  x13=0  x14=100  x15=50
+# TEST: aritmetica basica, forwarding y stall
+# Verificamos las siguientes instrucciones: add, sub, and, or, xor, sll, srl, sra, slt, sltu, addi
 # ============================================================================
 
     addi x1, x0, 10      # x1 = 10

@@ -1,10 +1,5 @@
 `timescale 1ns / 1ps
-// ============================================================================
-// Latch IF/ID: separa la etapa de busqueda de la de decodificacion.
-// - enable: cuando esta en 0, retiene el valor (stall por load-use)
-// - flush:  carga un NOP (salto tomado o drenado por HALT)
-// El reset tambien carga un NOP: el pipeline arranca "vacio".
-// ============================================================================
+
 module if_id (
     input             clk,
     input             reset,

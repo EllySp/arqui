@@ -1,19 +1,14 @@
 # ============================================================================
-# TEST 2: memoria - sw, sh, sb, lw, lh, lb, lbu, lhu
-# Idea: escribir patrones y releerlos con distintos anchos.
-# Direcciones de memoria de datos usadas: 0..15
-# Resultado esperado (memoria, verificado con pipeline_sim.py, 21 ciclos):
-#   [0]  = 0x12345678
-#   [4]  = 0x0000BCDE  (sh escribe los 2 bytes BAJOS de x2)
-#   [8]  = 0x0000005A  (sb escribe 1 byte)
-#   [12] = 0x12345678  (load seguido de store, forwarding MEM->MEM)
+# TEST: probamos la memoria 
+# Testeamos las instrucciones de: sw, sh, sb, lw, lh, lb, lbu, lhu
+# La idea de este tests fue escribir patrones y releerlos con distintos anchos.
 # ============================================================================
 
     lui  x1, 0x12345         # x1 = 0x12345000
     addi x1, x1, 0x678       # x1 = 0x12345678
     sw   x1, 0(x0)           # mem[0..3] = 0x12345678
 
-    lui  x2, 0xABCDE         # x2 = 0xABCDE000 -> ojo: lui carga 20 bits
+    lui  x2, 0xABCDE         # x2 = 0xABCDE000 -> a tener en cuenta: lui carga 20 bits
     srli x2, x2, 12          # x2 = 0x000ABCDE
     sh   x2, 4(x0)           # mem[4..5] = 0xBCDE (little-endian)
 

@@ -1,9 +1,10 @@
 `include "opcodes.vh"
 `timescale 1ns / 1ps
 // ============================================================================
-// Immediate Generator: arma el inmediato de 32 bits segun el formato.
-// Los campos de inmediato estan "revueltos" en la instruccion (sobre todo en
-// B y J), aca se reordenan y se extiende el signo.
+// Immediate Generator tiene una unica responsabilidad,
+//  arma el inmediato de 32 bits segun el formato.
+// Los campos de inmediato estan desordenados en la instruccion (especialmente 
+// en la instrucciones B y J), aca se reordenan y se extiende el signo.
 // ============================================================================
 module immediate_generator (
     input      [31:0] instr,
