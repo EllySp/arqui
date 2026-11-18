@@ -15,10 +15,10 @@
 // DUMP: serie de palabras de 32 bits, LSB primero:
 //   palabras  0..31 -> registros x0..x31
 //   palabras 32..63 -> memoria de datos (primeras 32 palabras)
-//   palabras 64..77 -> PC y latches del pipeline (ver processor.v)
+//   palabras 64..79 -> PC y latches del pipeline (ver processor.v)
 // ============================================================================
 module debug_unit #(
-    parameter DUMP_WORDS = 78,
+    parameter DUMP_WORDS = 80,
     parameter DMEM_WORDS = 256
 )(
     input             clk,

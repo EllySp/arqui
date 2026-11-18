@@ -29,8 +29,9 @@ textarea{flex:1;min-height:150px;resize:none;background:transparent;border:0;pad
 .row{display:grid;grid-template-columns:52px 84px 1fr 34px;padding:0 12px;border-left:3px solid transparent;color:var(--mu)}
 .row span:nth-child(3){color:var(--tx)}
 .row.if{border-color:var(--if);background:#e8b04b14}.row.id{border-color:var(--id);background:#4fc3b514}.row.ex{border-color:var(--ex);background:#a98bf514}
+.row.mem{border-color:var(--mem);background:#f0788f14}.row.wb{border-color:var(--wb);background:#7fd16b14}
 .tag{font-size:10.5px;font-weight:700;text-align:right}
-.if .tag{color:var(--if)}.id .tag{color:var(--id)}.ex .tag{color:var(--ex)}
+.if .tag{color:var(--if)}.id .tag{color:var(--id)}.ex .tag{color:var(--ex)}.mem .tag{color:var(--mem)}.wb .tag{color:var(--wb)}
 .pipe{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;padding:12px}
 .st{background:var(--panel2);border-radius:8px;border-top:3px solid var(--c);padding:9px 11px;min-width:0}
 .st h3{margin:0 0 5px;font-size:12px;color:var(--c);display:flex;justify-content:space-between}
@@ -141,22 +142,34 @@ async function load(){
 }
 function drawList(st){
   const pcs={};
-  if(st){pcs[st.pc]="if";pcs[st.idpc]="id";if(st.exlive)pcs[st.expc]="ex"}
+  if(st){if(st.ifok)pcs[st.pc]="if";if(st.idok)pcs[st.idpc]="id";
+    if(st.exok)pcs[st.expc]="ex";if(st.memok)pcs[st.mempc]="mem";if(st.wbok)pcs[st.wbpc]="wb"}
   $("list").innerHTML=listing.map(l=>{const k=pcs[l.addr]||"";return `<div class="row ${k}"><span>${l.addr.toString(16).padStart(4,"0")}</span><span>${l.hex}</span><span>${l.text}</span><span class="tag">${k.toUpperCase()}</span></div>`}).join("")||"";
 }
 function render(s,quiet){
   const w=s.words;last=s;
   const idle=(t)=>!t||t==="bubble";
-  const ifp=w[64],ifTxt=(listing.find(l=>l.addr===ifp)||{}).text||"—";
-  const ctrlEx=w[71],mr=ctrlEx>>4&1,mw=ctrlEx>>5&1,br=ctrlEx>>9&1;
+  const ifp=w[64];
   const exTxt=s.stages.ex,idTxt=s.stages.id;
-  const memCtrl=w[74],memOp=memCtrl&1?"load":memCtrl>>1&1?"store":"—",wbRd=memCtrl>>6&31;
+  const memCtrl=w[74];
+  const ifIdW=w[65]>>>0, idExW=w[67]>>>0, exPcW=w[78]>>>0, wbPcW=w[79]>>>0;
+  const ifIdOk=ifIdW>>>31, ifIdPc=ifIdW&0x7FFFFFFF;
+  const idExOk=idExW>>>31, idExPc=idExW&0x7FFFFFFF;
+  const exMemOk=exPcW>>>31, exMemPc=exPcW&0x7FFFFFFF;
+  const memWbOk=wbPcW>>>31, memWbPc=wbPcW&0x7FFFFFFF;
+  const started=ifIdOk||idExOk||exMemOk||memWbOk;
+  const at=pc=>(listing.find(l=>l.addr===pc)||{});
+  const ifTxt=started?(at(ifp).text||"—"):"";
+  const memTxt=exMemOk?(at(exMemPc).text||"—"):"";
+  const wbTxt=memWbOk?(at(memWbPc).text||"—"):"";
+  const wbInstr=memWbOk?parseInt(at(memWbPc).hex||"0",16):0;
+  const wbRd=(wbInstr>>>7)&31;
   const cells=[
     [ifTxt,`PC <b>${hx(ifp)}</b>`],
-    [idTxt,`IF/ID <b>${hx(w[66])}</b>`],
-    [exTxt,idle(exTxt)?"":`rs1 <b>${sg(w[68])}</b> rs2 <b>${sg(w[69])}</b> imm <b>${sg(w[70])}</b>`],
-    [memOp==="—"?"":memOp,`ALU <b>${hx(w[72])}</b>`+(memCtrl>>1&1?` store <b>${sg(w[73])}</b>`:"")],
-    [`x${wbRd}  ←  ${sg(w[77])}`,`MEM/WB <b>${hx(w[75])}</b>`]];
+    [idTxt,idle(idTxt)?"":`PC <b>${hx(ifIdPc)}</b> · instr <b>${hx(w[66])}</b>`],
+    [exTxt,idle(exTxt)?"":`PC <b>${hx(idExPc)}</b> · rs1 <b>${sg(w[68])}</b> rs2 <b>${sg(w[69])}</b> imm <b>${sg(w[70])}</b>`],
+    [memTxt,exMemOk?`PC <b>${hx(exMemPc)}</b> · ALU <b>${hx(w[72])}</b>`+(memCtrl>>1&1?` store <b>${sg(w[73])}</b>`:""):""],
+    [wbTxt,memWbOk?`x${wbRd}  ←  ${sg(w[77])} · PC <b>${hx(memWbPc)}</b>`:""]];
   $("pipe").innerHTML=STAGES.map((g,i)=>{const t=cells[i][0];
     return `<div class="st" style="--c:var(--${g[1]})"><h3>${g[0]}<i>${g[2]}</i></h3><div class="ins ${t&&t!=="bubble"&&t!=="—"?"":"bub"}">${t&&t!=="—"?t:"bubble"}</div><div class="kv">${cells[i][1]}</div></div>`}).join("");
   // registers
@@ -166,8 +179,8 @@ function render(s,quiet){
     return `<div class="m ${v?"nz":""} ${c}"><em>[${(i*4).toString().padStart(3)}]</em><span>${fmt==="hex"?hx(v):sg(v)}</span></div>`}).join("");
   $("cyc").textContent=s.cycles??"hw";$("pc").textContent=hx(ifp);
   $("hlt").innerHTML=s.halted?'<b style="color:var(--ok)">halted</b>':"";
-  const exLive=!idle(exTxt);
-  drawList({pc:ifp,idpc:w[65],expc:w[67],exlive:exLive});
+  drawList({pc:ifp,ifok:started&&ifTxt!=="—",idpc:ifIdPc,idok:ifIdOk,
+    expc:idExPc,exok:idExOk,mempc:exMemPc,memok:exMemOk,wbpc:memWbPc,wbok:memWbOk});
   prev=s;if(!quiet)return;
 }
 const act=(p,msg)=>guard(async()=>{render(await api(p,{}));if(msg)toast(msg)});

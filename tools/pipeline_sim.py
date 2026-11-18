@@ -116,7 +116,7 @@ def imm_gen(instr, opcode):
 
 
 BUBBLE = dict(alu_op=0, alu_src=0, mem_read=0, mem_write=0, reg_write=0,
-              mem_to_reg=0, branch=0, jump=0, is_jalr=0, halt=0)
+              mem_to_reg=0, branch=0, jump=0, is_jalr=0, halt=0, valid=0)
 
 
 class Processor:
@@ -127,14 +127,14 @@ class Processor:
         self.dmem = bytearray(1024)
         self.regs = [0] * 32
         self.pc = 0
-        self.if_id = dict(pc=0, pc4=0, instr=NOP)
+        self.if_id = dict(pc=0, pc4=0, instr=NOP, valid=0)
         self.id_ex = dict(pc=0, pc4=0, rs1d=0, rs2d=0, imm=0, rs1=0, rs2=0,
                           rd=0, f3=0, f7=0, **BUBBLE)
-        self.ex_mem = dict(alu=0, rs2d=0, rs2=0, rd=0, pc4=0, f3=0,
-                           mem_read=0, mem_write=0, reg_write=0,
+        self.ex_mem = dict(alu=0, rs2d=0, rs2=0, rd=0, pc=0, pc4=0, f3=0,
+                           valid=0, mem_read=0, mem_write=0, reg_write=0,
                            mem_to_reg=0, halt=0)
-        self.mem_wb = dict(alu=0, mem=0, pc4=0, rd=0, reg_write=0,
-                           mem_to_reg=0, halt=0)
+        self.mem_wb = dict(alu=0, mem=0, pc=0, pc4=0, rd=0, valid=0,
+                           reg_write=0, mem_to_reg=0, halt=0)
         self.cycles = 0
 
     # ----------------- un ciclo completo -----------------
@@ -241,13 +241,15 @@ class Processor:
                     self.dmem[(a + i) % 1024] = (store_data >> (8 * i)) & 0xFF
 
         # latch MEM/WB
-        self.mem_wb = dict(alu=em["alu"], mem=mem_data, pc4=em["pc4"],
-                           rd=em["rd"], reg_write=em["reg_write"],
+        self.mem_wb = dict(alu=em["alu"], mem=mem_data, pc=em["pc"],
+                           pc4=em["pc4"], rd=em["rd"], valid=em["valid"],
+                           reg_write=em["reg_write"],
                            mem_to_reg=em["mem_to_reg"], halt=em["halt"])
         # latch EX/MEM
         self.ex_mem = dict(alu=alu_result, rs2d=b_pre, rs2=de["rs2"],
-                           rd=de["rd"], pc4=de["pc4"], f3=de["f3"],
-                           mem_read=de["mem_read"], mem_write=de["mem_write"],
+                           rd=de["rd"], pc=de["pc"], pc4=de["pc4"], f3=de["f3"],
+                           valid=de["valid"], mem_read=de["mem_read"],
+                           mem_write=de["mem_write"],
                            reg_write=de["reg_write"],
                            mem_to_reg=de["mem_to_reg"], halt=de["halt"])
         # latch ID/EX
@@ -257,14 +259,14 @@ class Processor:
         else:
             self.id_ex = dict(pc=fi["pc"], pc4=fi["pc4"], rs1d=id_rs1d,
                               rs2d=id_rs2d, imm=imm, rs1=rs1, rs2=rs2, rd=rd,
-                              f3=f3, f7=f7, **ctrl)
+                              f3=f3, f7=f7, valid=fi["valid"], **ctrl)
         # latch IF/ID
         if not stall:
             if pc_src or halt_in_id:
-                self.if_id = dict(pc=0, pc4=0, instr=NOP)
+                self.if_id = dict(pc=0, pc4=0, instr=NOP, valid=0)
             else:
                 self.if_id = dict(pc=self.pc, pc4=(self.pc + 4) & M32,
-                                  instr=if_instr)
+                                  instr=if_instr, valid=1)
         # PC
         if pc_enable:
             self.pc = next_pc

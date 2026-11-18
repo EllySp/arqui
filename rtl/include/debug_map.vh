@@ -6,9 +6,9 @@
 //   0 .. 31  -> x0 .. x31
 //   32.. 63  -> memoria de datos, palabras 0..31 (primeros 128 bytes)
 //   64       -> PC actual
-//   65       -> IF/ID: PC
+//   65       -> IF/ID: {valid, pc[30:0]}
 //   66       -> IF/ID: instruccion
-//   67       -> ID/EX: PC
+//   67       -> ID/EX: {valid, pc[30:0]}
 //   68       -> ID/EX: dato rs1
 //   69       -> ID/EX: dato rs2
 //   70       -> ID/EX: inmediato
@@ -19,6 +19,8 @@
 //   75       -> MEM/WB: resultado ALU
 //   76       -> MEM/WB: dato leido de memoria
 //   77       -> WB: dato final que vuelve al banco
+//   78       -> EX/MEM: {valid, pc[30:0]}
+//   79       -> MEM/WB: {valid, pc[30:0]}
 // ==========================================================================
 
 `define DEB_MAP_REGS_ADDR_LO 8'd0
@@ -39,5 +41,7 @@
 `define DEB_MAP_MEM_WB_ALU 8'd75
 `define DEB_MAP_MEM_WB_MEM 8'd76
 `define DEB_MAP_WB 8'd77
+`define DEB_MAP_EX_MEM_PC 8'd78
+`define DEB_MAP_MEM_WB_PC 8'd79
 
 `endif

@@ -10,8 +10,8 @@
  Protocolo con la debug unit (Verilog):
    PC->FPGA: 'L' + N(4 bytes LSB..) + programa (N*4 bytes)
              'C' continuo | 'S' step | 'D' dump | 'R' reset
-   FPGA->PC: 78 palabras de 32 bits (LSB primero):
-              0..31  registros | 32..63 memoria | 64..77 PC y latches
+   FPGA->PC: 80 palabras de 32 bits (LSB primero):
+               0..31  registros | 32..63 memoria | 64..79 PC y latches
 
  La GUI (gui_server.py + index.html) usa DebugLink.
 ============================================================================
@@ -21,7 +21,7 @@ import time
 
 # --------------------------- configuracion ---------------------------------
 BAUD = 19200
-DUMP_WORDS = 78
+DUMP_WORDS = 80
 DMEM_WORDS = 32          # palabras de memoria de datos que incluye el dump
 
 CMD_LOAD = b'L'
@@ -39,9 +39,9 @@ ABI_NAMES = [
 
 LATCH_NAMES = [
     "PC actual",
-    "IF/ID: PC",
+    "IF/ID: PC (bit31=valid)",
     "IF/ID: instruccion",
-    "ID/EX: PC",
+    "ID/EX: PC (bit31=valid)",
     "ID/EX: dato rs1",
     "ID/EX: dato rs2",
     "ID/EX: inmediato",
@@ -52,6 +52,8 @@ LATCH_NAMES = [
     "MEM/WB: resultado ALU",
     "MEM/WB: dato memoria",
     "WB: dato final a escribir",
+    "EX/MEM: PC (bit31=valid)",
+    "MEM/WB: PC (bit31=valid)",
 ]
 
 DUMP_PC = 64
@@ -60,6 +62,8 @@ DUMP_IF_ID_INSTR = 66
 DUMP_ID_EX_PC = 67
 DUMP_ID_EX_CTRL = 71
 DUMP_EX_MEM_CTRL = 74
+DUMP_EX_MEM_PC = 78
+DUMP_MEM_WB_PC = 79
 LATCH_BASE = DUMP_PC
 
 

@@ -62,8 +62,12 @@ class SimLink:
                   d["jump"] << 10 | d["is_jalr"] << 11 | d["halt"] << 12)
         ctrl_e = (e["mem_read"] | e["mem_write"] << 1 | e["reg_write"] << 2 |
                   e["mem_to_reg"] << 3 | e["halt"] << 5 | e["rd"] << 6)
-        w += [c.pc, f["pc"], f["instr"], d["pc"], d["rs1d"], d["rs2d"], d["imm"], ctrl_d,
-              e["alu"], e["rs2d"], ctrl_e, m["alu"], m["mem"], wb]
+        w += [c.pc, (f["valid"] << 31) | (f["pc"] & 0x7FFFFFFF), f["instr"],
+              (d["valid"] << 31) | (d["pc"] & 0x7FFFFFFF),
+              d["rs1d"], d["rs2d"], d["imm"], ctrl_d,
+              e["alu"], e["rs2d"], ctrl_e, m["alu"], m["mem"], wb,
+              (e["valid"] << 31) | (e["pc"] & 0x7FFFFFFF),
+              (m["valid"] << 31) | (m["pc"] & 0x7FFFFFFF)]
         return w
     def step(self):
         if not self.halted: self.halted = bool(self.cpu.step())
@@ -77,11 +81,14 @@ class SimLink:
 def state(words):
     link = S["link"]
     cpu = getattr(link, "cpu", None)
+    if_id_w = words[debug_link.DUMP_IF_ID_PC] & 0xFFFFFFFF
+    id_ex_w = words[debug_link.DUMP_ID_EX_PC] & 0xFFFFFFFF
     return dict(words=words, mode=S["mode"], cycles=cpu.cycles if cpu else None,
                 halted=getattr(link, "halted", None),
-                stages=dict(id=disasm(words[debug_link.DUMP_IF_ID_INSTR]),
-                            ex=disasm_pc(words[debug_link.DUMP_ID_EX_PC])
-                               if words[debug_link.DUMP_ID_EX_CTRL] else "bubble",
+                stages=dict(id=disasm(words[debug_link.DUMP_IF_ID_INSTR])
+                               if if_id_w >> 31 else "bubble",
+                            ex=disasm_pc(id_ex_w & 0x7FFFFFFF)
+                               if id_ex_w >> 31 else "bubble",
                             pc=words[debug_link.DUMP_PC]))
 
 def disasm_pc(pc):

@@ -5,6 +5,7 @@ module id_ex (
     input             reset,
     input             enable,
     input             flush,
+    input             valid_in,
     // datos
     input      [31:0] pc_in,
     input      [31:0] pc_plus4_in,
@@ -28,6 +29,7 @@ module id_ex (
     input             is_jalr_in,
     input             halt_in,
     // salidas: datos
+    output reg        valid_out,
     output reg [31:0] pc_out,
     output reg [31:0] pc_plus4_out,
     output reg [31:0] rs1_data_out,
@@ -53,6 +55,7 @@ module id_ex (
 
 always @(posedge clk) begin
     if (reset) begin
+        valid_out      <= 1'b0;
         pc_out         <= 32'd0;
         pc_plus4_out   <= 32'd0;
         rs1_data_out   <= 32'd0;
@@ -76,6 +79,7 @@ always @(posedge clk) begin
     end else if (enable) begin
         if (flush) begin
             // burbuja: solo importa que el control quede en 0
+            valid_out      <= 1'b0;
             pc_out         <= 32'd0;
             pc_plus4_out   <= 32'd0;
             rs1_data_out   <= 32'd0;
@@ -97,6 +101,7 @@ always @(posedge clk) begin
             is_jalr_out    <= 1'b0;
             halt_out       <= 1'b0;
         end else begin
+            valid_out      <= valid_in;
             pc_out         <= pc_in;
             pc_plus4_out   <= pc_plus4_in;
             rs1_data_out   <= rs1_data_in;

@@ -109,7 +109,7 @@ wire [7:0]  debug_addr;
 wire [31:0] debug_data;
 
 debug_unit #(
-    .DUMP_WORDS (78),
+    .DUMP_WORDS (80),
     .DMEM_WORDS (256)
 ) du (
     .clk          (sys_clk),
