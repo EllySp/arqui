@@ -117,16 +117,21 @@ wire        wb_reg_write;
 wire [4:0]  wb_rd;
 wire [31:0] wb_write_data;
 
+// ---- HALT ----
+reg         halted;
+wire        cpu_enable;
+
 // ==========================================================================
 // ============================ ETAPA IF ====================================
 // ==========================================================================
+assign cpu_enable = clock_enable && !halted;
 assign pc_plus4  = pc + 32'd4;
 assign next_pc   = pc_src ? jump_target : inconditional ? jal_target : pc_plus4;
 // Si hay un salto/branch tomado (pc_src), el PC DEBE actualizarse aunque
 // en IF/ID haya un HALT del camino secuencial (ese HALT se flushea).
 // Si no priorizamos pc_src, un jalr justo antes de un halt en memoria
 // nunca redirige el PC y el programa se pierde.
-assign pc_enable = clock_enable && !stall && (!halt_in_id || pc_src);
+assign pc_enable = cpu_enable && !stall && (!halt_in_id || pc_src);
 
 always @(posedge clk) begin
     if (reset)
@@ -150,7 +155,7 @@ assign jal_target = pc + {{11{if_instr[31]}}, if_instr[31], if_instr[19:12], if_
 // ============================ Latch IF/ID =================================
 // flush: salto tomado (mata lo que se busco de mas) o halt en ID (drenado)
 assign if_id_flush  = pc_src || halt_in_id;
-assign if_id_enable = clock_enable && !stall;
+assign if_id_enable = cpu_enable && !stall;
 
 if_id latch_if_id (
     .clk           (clk),
@@ -211,7 +216,7 @@ control_unit control (
 register_file regfile (
     .clk        (clk),
     .reset      (reset),
-    .we         (wb_reg_write && clock_enable),
+    .we         (wb_reg_write && cpu_enable),
     .waddr      (wb_rd),
     .wdata      (wb_write_data),
     .raddr1     (id_rs1),
@@ -245,7 +250,7 @@ assign id_ex_flush = pc_src || stall;
 id_ex latch_id_ex (
     .clk             (clk),
     .reset           (reset),
-    .enable          (clock_enable),
+    .enable          (cpu_enable),
     .flush           (id_ex_flush),
     .pc_in           (if_id_pc),
     .pc_plus4_in     (if_id_pc_plus4),
@@ -348,7 +353,7 @@ assign jump_target = id_ex_is_jalr ? {alu_result[31:1], 1'b0} : pc_imm_target;
 ex_mem latch_ex_mem (
     .clk             (clk),
     .reset           (reset),
-    .enable          (clock_enable),
+    .enable          (cpu_enable),
     .alu_result_in   (alu_result),
     .rs2_data_in     (fwd_b),               // dato del store (forwardeado)
     .rs2_in          (id_ex_rs2),
@@ -387,7 +392,7 @@ assign dmem_debug_byte_addr = {22'd0, (debug_addr - 8'd32), 2'b00};
 
 data_memory #(.DEPTH_BYTES(DMEM_DEPTH)) dmem (
     .clk          (clk),
-    .clock_enable (clock_enable),
+    .clock_enable (cpu_enable),
     .addr         (ex_mem_alu_result),
     .wdata        (store_data),
     .mem_read     (ex_mem_mem_read),
@@ -405,7 +410,7 @@ data_memory #(.DEPTH_BYTES(DMEM_DEPTH)) dmem (
 mem_wb latch_mem_wb (
     .clk             (clk),
     .reset           (reset),
-    .enable          (clock_enable),
+    .enable          (cpu_enable),
     .alu_result_in   (ex_mem_alu_result),
     .mem_data_in     (dmem_rdata),
     .pc_plus4_in     (ex_mem_pc_plus4),
@@ -432,7 +437,14 @@ assign wb_rd        = mem_wb_rd;
 assign wb_reg_write = mem_wb_reg_write;
 
 // el programa termina cuando HALT llego a WB: ahi el pipeline ya dreno
-assign halt_done = mem_wb_halt;
+assign halt_done = mem_wb_halt || halted;
+
+always @(posedge clk) begin
+    if (reset)
+        halted <= 1'b0;
+    else if (mem_wb_halt)
+        halted <= 1'b1;
+end
 
 // ==========================================================================
 // ==================== MUX DE LECTURA PARA DEBUG UNIT ======================
