@@ -18,6 +18,8 @@
 """
 
 import time
+from backend.macros.names import *
+from backend.macros.debug_map import *
 
 # --------------------------- configuracion ---------------------------------
 BAUD = 19200
@@ -29,42 +31,6 @@ CMD_CONT = b'C'
 CMD_STEP = b'S'
 CMD_DUMP = b'D'
 CMD_RST  = b'R'
-
-ABI_NAMES = [
-    "zero", "ra", "sp", "gp", "tp", "t0", "t1", "t2",
-    "s0/fp", "s1", "a0", "a1", "a2", "a3", "a4", "a5",
-    "a6", "a7", "s2", "s3", "s4", "s5", "s6", "s7",
-    "s8", "s9", "s10", "s11", "t3", "t4", "t5", "t6",
-]
-
-LATCH_NAMES = [
-    "PC actual",
-    "IF/ID: PC (bit31=valid)",
-    "IF/ID: instruccion",
-    "ID/EX: PC (bit31=valid)",
-    "ID/EX: dato rs1",
-    "ID/EX: dato rs2",
-    "ID/EX: inmediato",
-    "ID/EX: control (packed)",
-    "EX/MEM: resultado ALU",
-    "EX/MEM: dato store",
-    "EX/MEM: control (packed)",
-    "MEM/WB: resultado ALU",
-    "MEM/WB: dato memoria",
-    "WB: dato final a escribir",
-    "EX/MEM: PC (bit31=valid)",
-    "MEM/WB: PC (bit31=valid)",
-]
-
-DUMP_PC = 64
-DUMP_IF_ID_PC = 65
-DUMP_IF_ID_INSTR = 66
-DUMP_ID_EX_PC = 67
-DUMP_ID_EX_CTRL = 71
-DUMP_EX_MEM_CTRL = 74
-DUMP_EX_MEM_PC = 78
-DUMP_MEM_WB_PC = 79
-LATCH_BASE = DUMP_PC
 
 
 # ============================================================================
