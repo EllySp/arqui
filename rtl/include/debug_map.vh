@@ -12,10 +12,10 @@
 //   68       -> ID/EX: dato rs1
 //   69       -> ID/EX: dato rs2
 //   70       -> ID/EX: inmediato
-//   71       -> ID/EX: control empaquetado
+//   71       -> ID/EX: control empaquetado {19'd0, HALT, JARL, JUMP, BRANCH, MTR, RW, MW, MR, ALU_SRC, ALU_OP}
 //   72       -> EX/MEM: resultado ALU
 //   73       -> EX/MEM: dato de store
-//   74       -> EX/MEM: control empaquetado
+//   74       -> EX/MEM: control empaquetado {22'd0, RD, Halt, MTR, RW, MW, MR}
 //   75       -> MEM/WB: resultado ALU
 //   76       -> MEM/WB: dato leido de memoria
 //   77       -> WB: dato final que vuelve al banco
