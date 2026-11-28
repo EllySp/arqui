@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pipeline Studio</title>
+<style>
+:root{--bg:#10131a;--panel:#171b25;--panel2:#1d2230;--line:#262d3d;--tx:#e6e9f2;--mu:#8a93a8;--ok:#7fd16b;--err:#ff7b86;
+--if:#e8b04b;--id:#4fc3b5;--ex:#a98bf5;--mem:#f0788f;--wb:#7fd16b;
+--mono:"Cascadia Code","JetBrains Mono","SF Mono",Consolas,monospace;--sans:"Segoe UI Variable","Inter",system-ui,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.45 var(--sans);height:100vh;display:flex;flex-direction:column}
+button,select,input{font:inherit;color:inherit}
+header{display:flex;align-items:center;gap:14px;padding:10px 18px;border-bottom:1px solid var(--line);background:var(--panel)}
+h1{font-size:16px;margin:0 8px 0 0;font-weight:650;letter-spacing:.2px}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--mu)} .dot.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+select,.btn{background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:6px 11px;cursor:pointer}
+.btn:hover{border-color:#3a4560}.btn:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--id);outline-offset:1px}
+.btn.pri{background:var(--id);color:#07211e;border-color:var(--id);font-weight:600}
+.sp{flex:1}.stat{font-family:var(--mono);color:var(--mu)}.stat b{color:var(--tx);font-weight:500}
+main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(340px,34%) 1fr;gap:12px;padding:12px}
+.col{display:flex;flex-direction:column;gap:12px;min-height:0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;min-height:0}
+.card>h2{margin:0;padding:9px 14px;font-size:13px;font-weight:600;color:var(--mu);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
+.card>h2 .sp{flex:1}
+textarea{flex:1;min-height:150px;resize:none;background:transparent;border:0;padding:12px 14px;font:13px/1.6 var(--mono);color:var(--tx);tab-size:4}
+.bar{display:flex;gap:8px;padding:9px 12px;border-top:1px solid var(--line);flex-wrap:wrap}
+.list{overflow:auto;font:12.5px/1.75 var(--mono);flex:1}
+.row{display:grid;grid-template-columns:52px 84px 1fr 34px;padding:0 12px;border-left:3px solid transparent;color:var(--mu)}
+.row span:nth-child(3){color:var(--tx)}
+.row.if{border-color:var(--if);background:#e8b04b14}.row.id{border-color:var(--id);background:#4fc3b514}.row.ex{border-color:var(--ex);background:#a98bf514}
+.row.mem{border-color:var(--mem);background:#f0788f14}.row.wb{border-color:var(--wb);background:#7fd16b14}
+.tag{font-size:10.5px;font-weight:700;text-align:right}
+.if .tag{color:var(--if)}.id .tag{color:var(--id)}.ex .tag{color:var(--ex)}.mem .tag{color:var(--mem)}.wb .tag{color:var(--wb)}
+.pipe{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;padding:12px}
+.st{background:var(--panel2);border-radius:8px;border-top:3px solid var(--c);padding:9px 11px;min-width:0}
+.st h3{margin:0 0 5px;font-size:12px;color:var(--c);display:flex;justify-content:space-between}
+.st h3 i{font-style:normal;color:var(--mu);font-weight:400}
+.st .ins{font:13px var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:20px}
+.st .ins.bub{color:var(--mu);font-style:italic}
+.st .kv{font:11.5px var(--mono);color:var(--mu);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st .kv b{color:var(--tx);font-weight:500}
+.bot{display:grid;grid-template-columns:1fr 280px;gap:12px;min-height:0;flex:1}
+.regs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:10px;overflow:auto}
+.reg{background:var(--panel2);border-radius:6px;padding:5px 8px;font:12px var(--mono);display:flex;justify-content:space-between;gap:6px;border:1px solid transparent}
+.reg em{font-style:normal;color:var(--mu)} .reg.z b{color:#5a6279;font-weight:400}
+.chg{animation:fl 1.4s ease-out}
+@keyframes fl{0%{background:#4fc3b550;border-color:var(--id)}100%{background:var(--panel2);border-color:transparent}}
+.mem{overflow:auto;padding:6px 0;font:12px var(--mono)}
+.m{display:flex;justify-content:space-between;padding:1px 14px;color:#5a6279}.m.nz{color:var(--tx)}.m em{font-style:normal;color:var(--mu)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{background:none;border:0;padding:2px 9px;color:var(--mu);cursor:pointer;font-size:12px}.seg button.a{background:var(--panel2);color:var(--tx)}
+#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:9px 16px;max-width:80vw;display:none;font-size:13px}
+#toast.err{border-color:var(--err);color:var(--err)}
+.empty{color:var(--mu);padding:18px;text-align:center}
+@media(max-width:1000px){main{grid-template-columns:1fr;overflow:auto}body{height:auto}.pipe{grid-template-columns:1fr 1fr}.bot{grid-template-columns:1fr}.regs{grid-template-columns:repeat(2,1fr)}}
+@media(prefers-reduced-motion:reduce){.chg{animation:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Pipeline Studio</h1>
+  <span class="dot" id="dot"></span>
+  <select id="port" aria-label="Connection"></select>
+  <button class="btn" id="conn">Connect</button>
+  <span class="sp"></span>
+  <span class="stat">cycle <b id="cyc">–</b></span>
+  <span class="stat">PC <b id="pc">–</b></span>
+  <span class="stat" id="hlt"></span>
+</header>
+<main>
+  <div class="col">
+    <div class="card" style="flex:1.1">
+      <h2>Program <span class="sp"></span><span class="stat" id="cnt"></span></h2>
+      <textarea id="src" spellcheck="false" aria-label="Assembly source"></textarea>
+      <div class="bar"><button class="btn pri" id="load">Assemble &amp; load</button><span class="stat" style="align-self:center">Ctrl+Enter</span></div>
+    </div>
+    <div class="card" style="flex:1">
+      <h2>Machine code</h2>
+      <div class="list" id="list"><div class="empty">Assemble a program to see its machine code.</div></div>
+    </div>
+  </div>
+  <div class="col">
+    <div class="card">
+      <h2>Pipeline <span class="sp"></span>
+        <button class="btn" id="step" title="F10">Step</button>
+        <button class="btn" id="step10">Step ×10</button>
+        <button class="btn pri" id="run" title="F5">Run to halt</button>
+        <button class="btn" id="dump">Dump</button>
+        <button class="btn" id="reset">Reset</button></h2>
+      <div class="pipe" id="pipe"></div>
+    </div>
+    <div class="bot">
+      <div class="card">
+        <h2>Registers <span class="sp"></span>
+          <span class="seg" id="fmt"><button data-f="hex" class="a">hex</button><button data-f="dec">dec</button></span></h2>
+        <div class="regs" id="regs"></div>
+      </div>
+      <div class="card"><h2>Data memory</h2><div class="mem" id="mem"></div></div>
+    </div>
+  </div>
+</main>
+<div id="toast" role="status"></div>
+<script>
+const ABI=["zero","ra","sp","gp","tp","t0","t1","t2","s0","s1","a0","a1","a2","a3","a4","a5","a6","a7","s2","s3","s4","s5","s6","s7","s8","s9","s10","s11","t3","t4","t5","t6"];
+const STAGES=[["IF","if","fetch"],["ID","id","decode"],["EX","ex","execute"],["MEM","mem","memory"],["WB","wb","write-back"]];
+const $=i=>document.getElementById(i);
+const hx=v=>"0x"+(v>>>0).toString(16).padStart(8,"0"), sg=v=>v|0;
+let listing=[],prev=null,fmt="hex",last=null;
+$("src").value=`# Fibonacci(0..9) stored in data memory
+    addi x5, x0, 0
+    addi x6, x0, 1
+    addi x7, x0, 0
+    addi x8, x0, 40
+loop:
+    sw   x5, 0(x7)
+    add  x9, x5, x6
+    mv   x5, x6
+    mv   x6, x9
+    addi x7, x7, 4
+    bne  x7, x8, loop
+    lw   x11, 36(x0)
+    halt
+`;
+function toast(m,err){const t=$("toast");t.textContent=m;t.className=err?"err":"";t.style.display="block";clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display="none",err?6000:2200)}
+async function api(p,b){const r=await fetch(p,b===undefined?{}:{method:"POST",body:JSON.stringify(b)});const j=await r.json();if(!r.ok)throw new Error(j.error);return j}
+async function guard(f){try{await f()}catch(e){toast(e.message,true)}}
+
+async function ports(){
+  const l=await api("/api/ports");
+  $("port").innerHTML='<option value="sim">Simulator (golden model)</option>'+l.map(p=>`<option value="${p.dev}">${p.dev} · ${p.desc}</option>`).join("");
+}
+async function connect(){
+  const v=$("port").value;await api("/api/connect",{port:v});
+  $("dot").className="dot on";toast(v==="sim"?"Simulator ready":"Connected to "+v);
+  prev=null;if(listing.length)render(await api("/api/dump",{}),true);
+}
+async function load(){
+  const r=await api("/api/assemble",{source:$("src").value});
+  listing=r.listing;$("cnt").textContent=listing.length+" instructions";drawList();prev=null;
+  if($("dot").classList.contains("on")){render(await api("/api/dump",{}),true);toast("Program loaded")}else toast("Assembled — connect to load it");
+}
+function drawList(st){
+  const pcs={};
+  if(st){if(st.ifok)pcs[st.pc]="if";if(st.idok)pcs[st.idpc]="id";
+    if(st.exok)pcs[st.expc]="ex";if(st.memok)pcs[st.mempc]="mem";if(st.wbok)pcs[st.wbpc]="wb"}
+  $("list").innerHTML=listing.map(l=>{const k=pcs[l.addr]||"";return `<div class="row ${k}"><span>${l.addr.toString(16).padStart(4,"0")}</span><span>${l.hex}</span><span>${l.text}</span><span class="tag">${k.toUpperCase()}</span></div>`}).join("")||"";
+}
+function render(s,quiet){
+  const w=s.words;last=s;
+  const idle=(t)=>!t||t==="bubble";
+  const ifp=w[64];
+  const exTxt=s.stages.ex,idTxt=s.stages.id;
+  const memCtrl=w[74];
+  const ifIdW=w[65]>>>0, idExW=w[67]>>>0, exPcW=w[78]>>>0, wbPcW=w[79]>>>0;
+  const ifIdOk=ifIdW>>>31, ifIdPc=ifIdW&0x7FFFFFFF;
+  const idExOk=idExW>>>31, idExPc=idExW&0x7FFFFFFF;
+  const exMemOk=exPcW>>>31, exMemPc=exPcW&0x7FFFFFFF;
+  const memWbOk=wbPcW>>>31, memWbPc=wbPcW&0x7FFFFFFF;
+  const started=ifIdOk||idExOk||exMemOk||memWbOk;
+  const at=pc=>(listing.find(l=>l.addr===pc)||{});
+  const ifTxt=started?(at(ifp).text||"—"):"";
+  const memTxt=exMemOk?(at(exMemPc).text||"—"):"";
+  const wbTxt=memWbOk?(at(memWbPc).text||"—"):"";
+  const wbInstr=memWbOk?parseInt(at(memWbPc).hex||"0",16):0;
+  const wbRd=(wbInstr>>>7)&31;
+  const cells=[
+    [ifTxt,`PC <b>${hx(ifp)}</b>`],
+    [idTxt,idle(idTxt)?"":`PC <b>${hx(ifIdPc)}</b> · instr <b>${hx(w[66])}</b>`],
+    [exTxt,idle(exTxt)?"":`PC <b>${hx(idExPc)}</b> · rs1 <b>${sg(w[68])}</b> rs2 <b>${sg(w[69])}</b> imm <b>${sg(w[70])}</b>`],
+    [memTxt,exMemOk?`PC <b>${hx(exMemPc)}</b> · ALU <b>${hx(w[72])}</b>`+(memCtrl>>1&1?` store <b>${sg(w[73])}</b>`:""):""],
+    [wbTxt,memWbOk?`x${wbRd}  ←  ${sg(w[77])} · PC <b>${hx(memWbPc)}</b>`:""]];
+  $("pipe").innerHTML=STAGES.map((g,i)=>{const t=cells[i][0];
+    return `<div class="st" style="--c:var(--${g[1]})"><h3>${g[0]}<i>${g[2]}</i></h3><div class="ins ${t&&t!=="bubble"&&t!=="—"?"":"bub"}">${t&&t!=="—"?t:"bubble"}</div><div class="kv">${cells[i][1]}</div></div>`}).join("");
+  // registers
+  $("regs").innerHTML=ABI.map((n,i)=>{const v=w[i],c=prev&&prev.words[i]!==v?"chg":"";
+    return `<div class="reg ${v?"":"z"} ${c}"><em>x${i} ${n}</em><b>${fmt==="hex"?hx(v):sg(v)}</b></div>`}).join("");
+  $("mem").innerHTML=Array.from({length:32},(_,i)=>{const v=w[32+i],c=prev&&prev.words[32+i]!==v?"chg":"";
+    return `<div class="m ${v?"nz":""} ${c}"><em>[${(i*4).toString().padStart(3)}]</em><span>${fmt==="hex"?hx(v):sg(v)}</span></div>`}).join("");
+  $("cyc").textContent=s.cycles??"hw";$("pc").textContent=hx(ifp);
+  $("hlt").innerHTML=s.halted?'<b style="color:var(--ok)">halted</b>':"";
+  drawList({pc:ifp,ifok:started&&ifTxt!=="—",idpc:ifIdPc,idok:ifIdOk,
+    expc:idExPc,exok:idExOk,mempc:exMemPc,memok:exMemOk,wbpc:memWbPc,wbok:memWbOk});
+  prev=s;if(!quiet)return;
+}
+const act=(p,msg)=>guard(async()=>{render(await api(p,{}));if(msg)toast(msg)});
+$("conn").onclick=()=>guard(connect);
+$("load").onclick=()=>guard(load);
+$("step").onclick=()=>act("/api/step");
+$("step10").onclick=()=>guard(async()=>{for(let i=0;i<10;i++)render(await api("/api/step",{}))});
+$("run").onclick=()=>act("/api/run","Halt reached");
+$("dump").onclick=()=>act("/api/dump");
+$("reset").onclick=()=>guard(async()=>{const r=await api("/api/reset",{});prev=null;render(r.words?r:await api("/api/dump",{}));toast("Processor reset")});
+$("fmt").onclick=e=>{if(!e.target.dataset.f)return;fmt=e.target.dataset.f;[...$("fmt").children].forEach(b=>b.classList.toggle("a",b===e.target));if(last)render(last)};
+addEventListener("keydown",e=>{if(e.ctrlKey&&e.key==="Enter"){e.preventDefault();$("load").click()}
+  else if(e.key==="F10"){e.preventDefault();$("step").click()}else if(e.key==="F5"){e.preventDefault();$("run").click()}});
+guard(async()=>{await ports();await connect();await load()});
+</script>
+</body>
+</html>
