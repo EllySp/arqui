@@ -26,6 +26,7 @@
 """
 
 import sys
+import copy
 from backend import assembler
 from backend.macros.opcodes import *
 
@@ -75,7 +76,7 @@ BUBBLE = dict(alu_op=0, alu_src=0, mem_read=0, mem_write=0, reg_write=0,
 
 def control_signals(opcode):
     """Misma tabla que control_unit.v. Devuelve dict de senales."""
-    s = BUBBLE
+    s = copy.deepcopy(BUBBLE)
     if opcode == OP_RTYPE:   s.update(alu_op=2, reg_write=1)
     elif opcode == OP_ITYPE: s.update(alu_op=3, alu_src=1, reg_write=1)
     elif opcode == OP_LOAD: s.update(alu_op=0, alu_src=1, mem_read=1,
@@ -128,7 +129,7 @@ class Processor:
         self.pc = 0
         self.if_id = dict(pc=0, pc4=0, instr=NOP)
         self.id_ex = dict(pc=0, pc4=0, rs1d=0, rs2d=0, imm=0, rs1=0, rs2=0,
-                          rd=0, f3=0, f7=0, **BUBBLE)
+                          rd=0, f3=0, f7=0, **copy.deepcopy(BUBBLE))
         self.ex_mem = dict(alu=0, rs2d=0, rs2=0, rd=0, pc=0, pc4=0, f3=0,
                            mem_read=0, mem_write=0, reg_write=0,
                            mem_to_reg=0, halt=0)
@@ -202,7 +203,7 @@ class Processor:
         uses_rs1 = opcode in (OP_RTYPE, OP_ITYPE, OP_LOAD,
                               OP_STORE, OP_BRANCH, OP_JALR)
         uses_rs2 = opcode in (OP_RTYPE, OP_BRANCH)
-        ctrl = BUBBLE if instr == NOP else control_signals(opcode)
+        ctrl = copy.deepcopy(BUBBLE) if instr == NOP else control_signals(opcode)
         imm = imm_gen(instr, opcode)
 
         def rf_read(addr):
@@ -259,7 +260,7 @@ class Processor:
         # latch ID/EX
         if pc_src or stall:
             self.id_ex = dict(pc=0, pc4=0, rs1d=0, rs2d=0, imm=0, rs1=0,
-                              rs2=0, rd=0, f3=0, f7=0, **BUBBLE)
+                              rs2=0, rd=0, f3=0, f7=0, **copy.deepcopy(BUBBLE))
         else:
             self.id_ex = dict(pc=fi["pc"], pc4=fi["pc4"], rs1d=id_rs1d,
                               rs2d=id_rs2d, imm=imm, rs1=rs1, rs2=rs2, rd=rd,
