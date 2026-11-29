@@ -35,7 +35,7 @@ integer reset_cycles = 0;
 integer expected_addr = 0;
 
 debug_unit #(
-    .DUMP_WORDS (78),
+    .DUMP_WORDS (80),
     .DMEM_WORDS (DMEM_WORDS)
 ) du (
     .clk          (clk),

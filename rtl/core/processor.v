@@ -52,7 +52,7 @@ wire [31:0] jal_target;
 
 // ---- IF/ID latch ----
 wire [31:0] if_id_pc, if_id_pc_plus4, if_id_instr;
-wire        if_id_flush, if_id_enable;
+wire        if_id_valid, if_id_flush, if_id_enable;
 
 // ---- ID ----
 wire [6:0]  id_opcode;
@@ -78,7 +78,7 @@ wire [2:0]  id_ex_alu_op;
 wire        id_ex_alu_src, id_ex_mem_read, id_ex_mem_write, id_ex_reg_write;
 wire [1:0]  id_ex_mem_to_reg;
 wire        id_ex_branch, id_ex_jump, id_ex_is_jalr, id_ex_halt;
-wire        id_ex_flush;
+wire        id_ex_valid, id_ex_flush;
 
 // ---- EX ----
 wire [1:0]  forward_a, forward_b;
@@ -92,10 +92,10 @@ wire        pc_src;
 wire [31:0] jump_target;
 
 // ---- EX/MEM latch ----
-wire [31:0] ex_mem_alu_result, ex_mem_rs2_data, ex_mem_pc_plus4;
+wire [31:0] ex_mem_alu_result, ex_mem_rs2_data, ex_mem_pc, ex_mem_pc_plus4;
 wire [4:0]  ex_mem_rs2, ex_mem_rd;
 wire [2:0]  ex_mem_funct3;
-wire        ex_mem_mem_read, ex_mem_mem_write, ex_mem_reg_write;
+wire        ex_mem_valid, ex_mem_mem_read, ex_mem_mem_write, ex_mem_reg_write;
 wire [1:0]  ex_mem_mem_to_reg;
 wire        ex_mem_halt;
 
@@ -106,9 +106,9 @@ wire [31:0] dmem_rdata, dmem_debug_rdata;
 wire [31:0] dmem_debug_byte_addr;
 
 // ---- MEM/WB latch ----
-wire [31:0] mem_wb_alu_result, mem_wb_mem_data, mem_wb_pc_plus4;
+wire [31:0] mem_wb_alu_result, mem_wb_mem_data, mem_wb_pc, mem_wb_pc_plus4;
 wire [4:0]  mem_wb_rd;
-wire        mem_wb_reg_write;
+wire        mem_wb_valid, mem_wb_reg_write;
 wire [1:0]  mem_wb_mem_to_reg;
 wire        mem_wb_halt;
 
@@ -162,9 +162,11 @@ if_id latch_if_id (
     .reset         (reset),
     .enable        (if_id_enable),
     .flush         (if_id_flush),
+    .valid_in      (1'b1),
     .pc_in         (pc),
     .pc_plus4_in   (pc_plus4),
     .instr_in      (if_instr),
+    .valid_out     (if_id_valid),
     .pc_out        (if_id_pc),
     .pc_plus4_out  (if_id_pc_plus4),
     .instr_out     (if_id_instr)
@@ -252,6 +254,7 @@ id_ex latch_id_ex (
     .reset           (reset),
     .enable          (cpu_enable),
     .flush           (id_ex_flush),
+    .valid_in        (if_id_valid),
     .pc_in           (if_id_pc),
     .pc_plus4_in     (if_id_pc_plus4),
     .rs1_data_in     (rf_rs1_data),
@@ -272,6 +275,7 @@ id_ex latch_id_ex (
     .jump_in         (id_jump),
     .is_jalr_in      (id_is_jalr),
     .halt_in         (id_halt),
+    .valid_out       (id_ex_valid),
     .pc_out          (id_ex_pc),
     .pc_plus4_out    (id_ex_pc_plus4),
     .rs1_data_out    (id_ex_rs1_data),
@@ -358,8 +362,10 @@ ex_mem latch_ex_mem (
     .rs2_data_in     (fwd_b),               // dato del store (forwardeado)
     .rs2_in          (id_ex_rs2),
     .rd_in           (id_ex_rd),
+    .pc_in           (id_ex_pc),
     .pc_plus4_in     (id_ex_pc_plus4),
     .funct3_in       (id_ex_funct3),
+    .valid_in        (id_ex_valid),
     .mem_read_in     (id_ex_mem_read),
     .mem_write_in    (id_ex_mem_write),
     .reg_write_in    (id_ex_reg_write),
@@ -369,8 +375,10 @@ ex_mem latch_ex_mem (
     .rs2_data_out    (ex_mem_rs2_data),
     .rs2_out         (ex_mem_rs2),
     .rd_out          (ex_mem_rd),
+    .pc_out          (ex_mem_pc),
     .pc_plus4_out    (ex_mem_pc_plus4),
     .funct3_out      (ex_mem_funct3),
+    .valid_out       (ex_mem_valid),
     .mem_read_out    (ex_mem_mem_read),
     .mem_write_out   (ex_mem_mem_write),
     .reg_write_out   (ex_mem_reg_write),
@@ -413,15 +421,19 @@ mem_wb latch_mem_wb (
     .enable          (cpu_enable),
     .alu_result_in   (ex_mem_alu_result),
     .mem_data_in     (dmem_rdata),
+    .pc_in           (ex_mem_pc),
     .pc_plus4_in     (ex_mem_pc_plus4),
     .rd_in           (ex_mem_rd),
+    .valid_in        (ex_mem_valid),
     .reg_write_in    (ex_mem_reg_write),
     .mem_to_reg_in   (ex_mem_mem_to_reg),
     .halt_in         (ex_mem_halt),
     .alu_result_out  (mem_wb_alu_result),
     .mem_data_out    (mem_wb_mem_data),
+    .pc_out          (mem_wb_pc),
     .pc_plus4_out    (mem_wb_pc_plus4),
     .rd_out          (mem_wb_rd),
+    .valid_out       (mem_wb_valid),
     .reg_write_out   (mem_wb_reg_write),
     .mem_to_reg_out  (mem_wb_mem_to_reg),
     .halt_out        (mem_wb_halt)
@@ -457,9 +469,9 @@ always @(*) begin
     else begin
         case (debug_addr)
             `DEB_MAP_PC:   debug_data = pc;
-            `DEB_MAP_IF_ID_PC:   debug_data = if_id_pc;
+            `DEB_MAP_IF_ID_PC:   debug_data = {if_id_valid, if_id_pc[30:0]};
             `DEB_MAP_IF_ID_INST:   debug_data = if_id_instr;
-            `DEB_MAP_ID_EX_PC:   debug_data = id_ex_pc;
+            `DEB_MAP_ID_EX_PC:   debug_data = {id_ex_valid, id_ex_pc[30:0]};
             `DEB_MAP_ID_EX_RS1:   debug_data = id_ex_rs1_data;
             `DEB_MAP_ID_EX_RS2:   debug_data = id_ex_rs2_data;
             `DEB_MAP_ID_EX_IMM:   debug_data = id_ex_imm;
@@ -477,6 +489,8 @@ always @(*) begin
             `DEB_MAP_MEM_WB_ALU:   debug_data = mem_wb_alu_result;
             `DEB_MAP_MEM_WB_MEM:   debug_data = mem_wb_mem_data;
             `DEB_MAP_WB:   debug_data = wb_write_data;
+            `DEB_MAP_EX_MEM_PC:   debug_data = {ex_mem_valid, ex_mem_pc[30:0]};
+            `DEB_MAP_MEM_WB_PC:   debug_data = {mem_wb_valid, mem_wb_pc[30:0]};
             default: debug_data = 32'hDEAD_BEEF;
         endcase
     end
