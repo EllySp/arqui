@@ -70,11 +70,12 @@ def alu_control(alu_op, funct3, funct7_5):
     if alu_op == ALU_C_ITYPE: return table_i.get(funct3, ALU_ADD)
     return ALU_ADD
 
+BUBBLE = dict(alu_op=0, alu_src=0, mem_read=0, mem_write=0, reg_write=0,
+              mem_to_reg=0, branch=0, jump=0, is_jalr=0, halt=0)
 
 def control_signals(opcode):
     """Misma tabla que control_unit.v. Devuelve dict de senales."""
-    s = dict(alu_op=0, alu_src=0, mem_read=0, mem_write=0, reg_write=0,
-             mem_to_reg=0, branch=0, jump=0, is_jalr=0, halt=0)
+    s = BUBBLE
     if opcode == OP_RTYPE:   s.update(alu_op=2, reg_write=1)
     elif opcode == OP_ITYPE: s.update(alu_op=3, alu_src=1, reg_write=1)
     elif opcode == OP_LOAD: s.update(alu_op=0, alu_src=1, mem_read=1,
@@ -115,10 +116,6 @@ def imm_gen(instr, opcode):
         return sext(v, 21) & M32
     
     return 0
-
-
-BUBBLE = dict(alu_op=0, alu_src=0, mem_read=0, mem_write=0, reg_write=0,
-              mem_to_reg=0, branch=0, jump=0, is_jalr=0, halt=0)
 
 
 class Processor:
@@ -205,7 +202,7 @@ class Processor:
         uses_rs1 = opcode in (OP_RTYPE, OP_ITYPE, OP_LOAD,
                               OP_STORE, OP_BRANCH, OP_JALR)
         uses_rs2 = opcode in (OP_RTYPE, OP_BRANCH)
-        ctrl = control_signals(opcode)
+        ctrl = BUBBLE if instr == NOP else control_signals(opcode)
         imm = imm_gen(instr, opcode)
 
         def rf_read(addr):
@@ -295,8 +292,8 @@ class Processor:
 
     def print_state(self):
         print(f"--- ciclo {self.cycles} ---")
-        print(f"  PC={self.pc:#010x}  IF/ID instr={self.if_id['instr']:#010x}")
-        print(f"  ID/EX: rd={self.id_ex['rd']} ctrl[jmp={self.id_ex['jump']}"
+        print(f"  PC={self.pc:#010x}  IF/ID: pc={self.if_id["pc"]:#010x} instr={self.if_id['instr']:#010x}")
+        print(f"  ID/EX: pc={self.id_ex["pc"]:#010x} rd={self.id_ex['rd']} ctrl[jmp={self.id_ex['jump']}"
               f" br={self.id_ex['branch']} mr={self.id_ex['mem_read']}"
               f" mw={self.id_ex['mem_write']} rw={self.id_ex['reg_write']}]")
         print(f"  EX/MEM: alu={self.ex_mem['alu']:#010x} rd={self.ex_mem['rd']}")
