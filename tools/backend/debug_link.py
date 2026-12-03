@@ -23,7 +23,7 @@ from backend.macros.debug_map import *
 
 # --------------------------- configuracion ---------------------------------
 BAUD = 19200
-DUMP_WORDS = 80
+DUMP_WORDS = 78
 DMEM_WORDS = 32          # palabras de memoria de datos que incluye el dump
 
 CMD_LOAD = b'L'

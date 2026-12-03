@@ -7,7 +7,7 @@
 // El clock entra de la placa y va DIRECTO a todos los modulos
 // ============================================================================
 module top #(
-    parameter CLOCK_FREQ = 80000000,
+    parameter CLOCK_FREQ = 70000000,
     parameter BAUD_RATE  = 19200
 )(
     input        clk,
