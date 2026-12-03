@@ -1,4 +1,6 @@
+`include "mem_to_reg.vh"
 `include "debug_map.vh"
+`include "forward_from.vh"
 `timescale 1ns / 1ps
 // ============================================================================
 // PROCESSOR: pipeline RV32I de 5 etapas (IF - ID - EX - MEM - WB)
@@ -10,12 +12,9 @@
 // - Stall de 1 ciclo por load-use (hazard unit)
 // - Bypass WB -> ID dentro del banco de registros
 // - HALT viaja por el pipeline: cuando llega a WB, el pipeline quedo vacio
-// - clock_enable: TODO el datapath avanza solo cuando esta en 1.
-//   El clock nunca se corta (consigna): se habilita/inhibe el avance.
+// - clock_enable: el datapath avanza solo cuando esta en 1.
+//   El clock nunca se corta: se habilita/inhibe el avance.
 // - Mux de lectura para la debug unit: registros, memoria de datos y latches
-//
-// NOTA DE ESTILO: todos los wires se declaran primero (se evita el problema
-// de "uso antes de declarar" entre instancias).
 // ============================================================================
 module processor #(
     parameter IMEM_DEPTH = 256,                 // palabras (1 KB)
@@ -28,13 +27,15 @@ module processor #(
     input             imem_debug_we,
     input      [31:0] imem_debug_waddr,
     input      [31:0] imem_debug_wdata,
+    // limpieza de la memoria de datos (debug unit)
+    input             dmem_debug_we,
+    input      [31:0] dmem_debug_waddr,
+    input      [31:0] dmem_debug_wdata,
     // lectura de estado (debug unit)
     input      [7:0]  debug_addr,
     output reg [31:0] debug_data,
     output            halt_done
 );
-
-localparam [6:0] OPC_HALT = 7'b1110011;
 
 // ==========================================================================
 // DECLARACION DE TODAS LAS SENALES (agrupadas por etapa)
@@ -46,6 +47,8 @@ wire [31:0] pc_plus4;
 wire [31:0] if_instr;
 wire [31:0] next_pc;
 wire        pc_enable;
+wire        inconditional;
+wire [31:0] jal_target;
 
 // ---- IF/ID latch ----
 wire [31:0] if_id_pc, if_id_pc_plus4, if_id_instr;
@@ -79,6 +82,7 @@ wire        id_ex_flush;
 
 // ---- EX ----
 wire [1:0]  forward_a, forward_b;
+wire [31:0] ex_mem_fwd_data;
 wire [31:0] alu_a, fwd_b, alu_b, alu_result;
 wire [3:0]  alu_ctrl;
 wire        alu_zero;
@@ -113,16 +117,21 @@ wire        wb_reg_write;
 wire [4:0]  wb_rd;
 wire [31:0] wb_write_data;
 
+// ---- HALT ----
+reg         halted;
+wire        cpu_enable;
+
 // ==========================================================================
 // ============================ ETAPA IF ====================================
 // ==========================================================================
+assign cpu_enable = clock_enable && !halted;
 assign pc_plus4  = pc + 32'd4;
-assign next_pc   = pc_src ? jump_target : pc_plus4;
+assign next_pc   = pc_src ? jump_target : inconditional ? jal_target : pc_plus4;
 // Si hay un salto/branch tomado (pc_src), el PC DEBE actualizarse aunque
 // en IF/ID haya un HALT del camino secuencial (ese HALT se flushea).
 // Si no priorizamos pc_src, un jalr justo antes de un halt en memoria
 // nunca redirige el PC y el programa se pierde.
-assign pc_enable = clock_enable && !stall && (!halt_in_id || pc_src);
+assign pc_enable = cpu_enable && !stall && (!halt_in_id || pc_src);
 
 always @(posedge clk) begin
     if (reset)
@@ -140,10 +149,13 @@ instruction_memory #(.DEPTH_WORDS(IMEM_DEPTH)) imem (
     .debug_wdata (imem_debug_wdata)
 );
 
+assign inconditional = (if_instr[6:0] == `OPC_JAL);
+assign jal_target = pc + {{11{if_instr[31]}}, if_instr[31], if_instr[19:12], if_instr[20], if_instr[30:21], 1'b0};
+
 // ============================ Latch IF/ID =================================
 // flush: salto tomado (mata lo que se busco de mas) o halt en ID (drenado)
 assign if_id_flush  = pc_src || halt_in_id;
-assign if_id_enable = clock_enable && !stall;
+assign if_id_enable = cpu_enable && !stall;
 
 if_id latch_if_id (
     .clk           (clk),
@@ -168,7 +180,7 @@ assign id_rd       = if_id_instr[11:7];
 assign id_funct3   = if_id_instr[14:12];
 assign id_funct7_5 = if_id_instr[30];
 
-assign halt_in_id = (id_opcode == OPC_HALT);
+assign halt_in_id = (id_opcode == `OPC_HALT);
 
 // Que formatos leen realmente cada fuente EN LA ETAPA EX:
 // - rs1 se usa en EX (direccion u operando): R, I-ALU, LOAD, STORE, BRANCH, JALR
@@ -177,15 +189,15 @@ assign halt_in_id = (id_opcode == OPC_HALT);
 // - rs2 se usa en EX: R-type y BRANCH (operando/comparando)
 //   Los STORE NO: el dato del store recien se necesita en MEM, y ahi lo
 //   cubre el forwarding MEM/WB -> MEM (store_fwd). Por eso lw;sw NO frena.
-assign id_uses_rs1 = (id_opcode == 7'b0110011) ||   // R-type
-                     (id_opcode == 7'b0010011) ||   // I-type ALU
-                     (id_opcode == 7'b0000011) ||   // load (base)
-                     (id_opcode == 7'b0100011) ||   // store (base)
-                     (id_opcode == 7'b1100011) ||   // branch
-                     (id_opcode == 7'b1100111);     // jalr (base)
+assign id_uses_rs1 = (id_opcode == `OPC_RTYPE)  ||   // R-type
+                     (id_opcode == `OPC_ITYPE)  ||   // I-type ALU
+                     (id_opcode == `OPC_LOAD)   ||   // load (base)
+                     (id_opcode == `OPC_STORE)  ||   // store (base)
+                     (id_opcode == `OPC_BRANCH) ||   // branch
+                     (id_opcode == `OPC_JALR);     // jalr (base)
 
-assign id_uses_rs2 = (id_opcode == 7'b0110011) ||   // R-type
-                     (id_opcode == 7'b1100011);     // branch
+assign id_uses_rs2 = (id_opcode == `OPC_RTYPE) ||   // R-type
+                     (id_opcode == `OPC_BRANCH);     // branch
 
 control_unit control (
     .opcode     (id_opcode),
@@ -203,7 +215,8 @@ control_unit control (
 
 register_file regfile (
     .clk        (clk),
-    .we         (wb_reg_write && clock_enable),
+    .reset      (reset),
+    .we         (wb_reg_write && cpu_enable),
     .waddr      (wb_rd),
     .wdata      (wb_write_data),
     .raddr1     (id_rs1),
@@ -232,12 +245,12 @@ hazard_unit hu (
 // ============================ Latch ID/EX =================================
 // burbuja cuando hay stall (load-use) o cuando un salto tomado mata la
 // instruccion que venia atras
-assign id_ex_flush = pc_src || stall;
+assign id_ex_flush = pc_src || stall || (if_id_instr == 32'h00000013);
 
 id_ex latch_id_ex (
     .clk             (clk),
     .reset           (reset),
-    .enable          (clock_enable),
+    .enable          (cpu_enable),
     .flush           (id_ex_flush),
     .pc_in           (if_id_pc),
     .pc_plus4_in     (if_id_pc_plus4),
@@ -289,18 +302,24 @@ forwarding_unit fwd_unit (
     .id_ex_rs2         (id_ex_rs2),
     .ex_mem_rd         (ex_mem_rd),
     .ex_mem_reg_write  (ex_mem_reg_write),
+    .ex_mem_mem_to_reg (ex_mem_mem_to_reg),
     .mem_wb_rd         (wb_rd),
     .mem_wb_reg_write  (wb_reg_write),
     .forward_a         (forward_a),
     .forward_b         (forward_b)
 );
 
-// muxes de forwarding sobre los operandos
-assign alu_a = (forward_a == 2'b10) ? ex_mem_alu_result :
-               (forward_a == 2'b01) ? wb_write_data    : id_ex_rs1_data;
+// jal/jalr escriben PC+4, no el resultado de la ALU: si hay que forwardear
+// desde EX/MEM, el dato valido depende de mem_to_reg.
+assign ex_mem_fwd_data = (ex_mem_mem_to_reg == `MTR_PC4) ? ex_mem_pc_plus4 :
+                                                            ex_mem_alu_result;
 
-assign fwd_b = (forward_b == 2'b10) ? ex_mem_alu_result :
-               (forward_b == 2'b01) ? wb_write_data    : id_ex_rs2_data;
+// muxes de forwarding sobre los operandos
+assign alu_a = (forward_a == `FW_EX_MEM) ? ex_mem_fwd_data :
+               (forward_a == `FW_MEM_WB) ? wb_write_data  : id_ex_rs1_data;
+
+assign fwd_b = (forward_b == `FW_EX_MEM) ? ex_mem_fwd_data :
+               (forward_b == `FW_MEM_WB) ? wb_write_data  : id_ex_rs2_data;
 
 // mux registro / inmediato
 assign alu_b = id_ex_alu_src ? id_ex_imm : fwd_b;
@@ -321,21 +340,20 @@ alu main_alu (
 );
 
 // ---- resolucion de saltos y branches (en EX) ----
-assign pc_imm_target = id_ex_pc + id_ex_imm;               // branch y jal
+assign pc_imm_target = id_ex_pc + id_ex_imm;               // branch
 assign take_branch   = id_ex_branch &&
-                       (id_ex_funct3[0] ? !alu_zero : alu_zero);  // bne/beq
+                       (id_ex_funct3[0] ? !alu_zero : alu_zero);  // La pregunta del if es: la instruccion es BNE?
 
-assign pc_src = take_branch || id_ex_jump;
+assign pc_src = take_branch || id_ex_is_jalr;
 
 // jalr: target = (rs1 + imm) con bit0 en 0 -> justo lo que calcula la ALU
-assign jump_target = id_ex_is_jalr ? {alu_result[31:1], 1'b0}
-                                   : pc_imm_target;
+assign jump_target = id_ex_is_jalr ? {alu_result[31:1], 1'b0} : pc_imm_target;
 
 // ============================ Latch EX/MEM ================================
 ex_mem latch_ex_mem (
     .clk             (clk),
     .reset           (reset),
-    .enable          (clock_enable),
+    .enable          (cpu_enable),
     .alu_result_in   (alu_result),
     .rs2_data_in     (fwd_b),               // dato del store (forwardeado)
     .rs2_in          (id_ex_rs2),
@@ -374,7 +392,7 @@ assign dmem_debug_byte_addr = {22'd0, (debug_addr - 8'd32), 2'b00};
 
 data_memory #(.DEPTH_BYTES(DMEM_DEPTH)) dmem (
     .clk          (clk),
-    .clock_enable (clock_enable),
+    .clock_enable (cpu_enable),
     .addr         (ex_mem_alu_result),
     .wdata        (store_data),
     .mem_read     (ex_mem_mem_read),
@@ -382,14 +400,17 @@ data_memory #(.DEPTH_BYTES(DMEM_DEPTH)) dmem (
     .funct3       (ex_mem_funct3),
     .rdata        (dmem_rdata),
     .debug_addr   (dmem_debug_byte_addr),
-    .debug_rdata  (dmem_debug_rdata)
+    .debug_rdata  (dmem_debug_rdata),
+    .debug_we     (dmem_debug_we),
+    .debug_waddr  (dmem_debug_waddr),
+    .debug_wdata  (dmem_debug_wdata)
 );
 
 // ============================ Latch MEM/WB ================================
 mem_wb latch_mem_wb (
     .clk             (clk),
     .reset           (reset),
-    .enable          (clock_enable),
+    .enable          (cpu_enable),
     .alu_result_in   (ex_mem_alu_result),
     .mem_data_in     (dmem_rdata),
     .pc_plus4_in     (ex_mem_pc_plus4),
@@ -409,14 +430,21 @@ mem_wb latch_mem_wb (
 // ==========================================================================
 // ============================ ETAPA WB ====================================
 // ==========================================================================
-assign wb_write_data = (mem_wb_mem_to_reg == 2'b00) ? mem_wb_alu_result :
-                       (mem_wb_mem_to_reg == 2'b01) ? mem_wb_mem_data  :
+assign wb_write_data = (mem_wb_mem_to_reg == `MTR_ALU) ? mem_wb_alu_result :
+                       (mem_wb_mem_to_reg == `MTR_MEM) ? mem_wb_mem_data  :
                                                       mem_wb_pc_plus4; // jal/jalr
 assign wb_rd        = mem_wb_rd;
 assign wb_reg_write = mem_wb_reg_write;
 
 // el programa termina cuando HALT llego a WB: ahi el pipeline ya dreno
-assign halt_done = mem_wb_halt;
+assign halt_done = mem_wb_halt || halted;
+
+always @(posedge clk) begin
+    if (reset)
+        halted <= 1'b0;
+    else if (mem_wb_halt)
+        halted <= 1'b1;
+end
 
 // ==========================================================================
 // ==================== MUX DE LECTURA PARA DEBUG UNIT ======================

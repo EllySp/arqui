@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Pipeline Studio</title>
+    <link href="css/style.css" rel="stylesheet">
+    <style>
+      /* latch contents inside each pipeline stage */
+      .fl{display:grid;grid-template-columns:auto 1fr;gap:1px 8px;margin-top:6px;font-size:11px}
+      .fl span{opacity:.6;white-space:nowrap}
+      .fl b{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+      .fl b.d{font-weight:400;opacity:.65}              /* derived on the host, not read from the FPGA */
+      .flags{display:flex;flex-wrap:wrap;gap:3px;margin-top:6px}
+      .flags i{font-style:normal;font-size:10px;line-height:14px;padding:0 5px;border-radius:7px;border:1px solid var(--c,currentColor)}
+      .st.empty .fl,.st.empty .flags{opacity:.4}
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Pipeline Studio</h1>
+      <span class="dot" id="dot"></span>
+      <select id="port" aria-label="Connection"></select>
+      <button class="btn" id="conn">Connect</button>
+      <span class="sp"></span>
+      <span class="stat">cycle <b id="cyc">–</b></span>
+      <span class="stat">PC <b id="pc">–</b></span>
+      <span class="stat" id="hlt"></span>
+    </header>
+    <main>
+      <div class="col">
+        <div class="card" style="flex:1.1">
+          <h2>Program <span class="sp"></span><span class="stat" id="cnt"></span></h2>
+          <textarea id="src" spellcheck="false" aria-label="Assembly source"></textarea>
+          <div class="bar"><button class="btn pri" id="load">Assemble &amp; load</button><span class="stat" style="align-self:center">Ctrl+Enter</span></div>
+        </div>
+        <div class="card" style="flex:1">
+          <h2>Machine code</h2>
+          <div class="list" id="list"><div class="empty">Assemble a program to see its machine code.</div></div>
+        </div>
+      </div>
+      <div class="col">
+        <div class="card">
+          <h2>Pipeline <span class="sp"></span>
+            <button class="btn" id="step" title="F10">Step</button>
+            <button class="btn" id="step10">Step ×10</button>
+            <button class="btn pri" id="run" title="F5">Run to halt</button>
+            <button class="btn" id="reset">Reset</button></h2>
+          <div class="pipe" id="pipe"></div>
+        </div>
+        <div class="bot">
+          <div class="card">
+            <h2>Registers <span class="sp"></span>
+              <span class="seg" id="fmt"><button data-f="hex" class="a">hex</button><button data-f="dec">dec</button></span></h2>
+            <div class="regs" id="regs"></div>
+          </div>
+          <div class="card"><h2>Data memory</h2><div class="mem" id="mem"></div></div>
+        </div>
+      </div>
+    </main>
+    <div id="toast" role="status"></div>
+    <script>
+    const FLOW=[["IF","var(--if)"],["ID","var(--id)"],["EX","var(--ex)"],["MEM","var(--mem)"],["WB","var(--wb)"]];
+    const STAGES = [["IF/ID",  "ifid",  "fetch/decode"],["ID/EX",  "idex",  "decode/exec"],["EX/MEM", "exmem", "exec/mem"],["MEM/WB", "memwb", "mem/wb"]];
+    const $=i=>document.getElementById(i);
+    const hx=v=>"0x"+(v>>>0).toString(16).padStart(8,"0"), sg=v=>v|0;
+    let listing=[],prev=null,fmt="hex",last=null;
+    $("src").value=`# Fibonacci(0..9) stored in data memory
+        addi x5, x0, 0
+        addi x6, x0, 1
+        addi x7, x0, 0
+        addi x8, x0, 40
+    loop:
+        sw   x5, 0(x7)
+        add  x9, x5, x6
+        mv   x5, x6
+        mv   x6, x9
+        addi x7, x7, 4
+        bne  x7, x8, loop
+        lw   x11, 36(x0)
+        halt
+    `;
+    function toast(m,err){const t=$("toast");t.textContent=m;t.className=err?"err":"";t.style.display="block";clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display="none",err?6000:2200)}
+    async function api(p,b){const r=await fetch(p,b===undefined?{}:{method:"POST",body:JSON.stringify(b)});const j=await r.json();if(!r.ok)throw new Error(j.error);return j}
+    async function guard(f){try{await f()}catch(e){toast(e.message,true)}}
+
+    async function ports(){
+      const l=await api("/api/ports");
+      $("port").innerHTML='<option value="sim">Simulator (golden model)</option>'+l.map(p=>`<option value="${p.dev}">${p.dev} · ${p.desc}</option>`).join("");
+    }
+    async function connect(){
+      const v=$("port").value;await api("/api/connect",{port:v});
+      $("dot").className="dot on";toast(v==="sim"?"Simulator ready":"Connected to "+v);
+      prev=null;if(listing.length)render(await api("/api/dump",{}));
+    }
+    async function load(){
+      const r=await api("/api/assemble",{source:$("src").value});
+      listing=r.listing;$("cnt").textContent=listing.length+" instructions";drawList();prev=null;
+      if($("dot").classList.contains("on")){render(await api("/api/dump",{}));toast("Program loaded")}else toast("Assembled — connect to load it");
+    }
+    function drawList(pipe){
+      const pcs={};
+      if(pipe){
+        if(pipe.memwb && pipe.memwb.pc!=null) pcs[pipe.memwb.pc]=["wb","MEM/WB"];
+        if(pipe.exmem && pipe.exmem.pc!=null) pcs[pipe.exmem.pc]=["mem","EX/MEM"];
+        if(pipe.idex  && pipe.idex.pc!=null)  pcs[pipe.idex.pc]=["ex","ID/EX"];
+        if(pipe.ifid  && pipe.ifid.pc!=null)  pcs[pipe.ifid.pc]=["id","IF/ID"];
+        if(pipe.pc    && pipe.pc.pc!=null)    pcs[pipe.pc.pc]=["if","PC"];
+      }
+      $("list").innerHTML=listing.map(l=>{
+        const [k,lbl]=pcs[l.addr]||["",""];
+        return `<div class="row ${k}"><span>${l.addr.toString(16).padStart(4,"0")}</span><span>${l.hex}</span><span>${l.text}</span><span class="tag">${lbl}</span></div>`;
+      }).join("")||"";
+    }
+    // how each latch field is printed; "val" follows the hex/dec switch
+    const FIELD={pc:hx,hex:hx,val:v=>fmt==="hex"?hx(v):sg(v),reg:v=>"x"+v,n:v=>v,txt:v=>v};
+    function stageCard([name,key,desc],st){
+      const rows=st.fields.map(([l,k,v,d])=>`<span>${l}</span><b${d?' class="d"':""}>${FIELD[k](v)}</b>`).join("");
+      const flags=st.flags.map(f=>`<i>${f}</i>`).join("");
+      return `<div class="st${st.bubble?" empty":""}" style="--c:var(--${key})"><h3>${name}<i>${desc} · ${st.latch}</i></h3>`
+        +`<div class="ins ${st.text?"":"bub"}">${st.text||(st.unknown?"?":"bubble")}</div>`
+        +`<div class="fl">${rows}</div>`+(flags?`<div class="flags">${flags}</div>`:"")+`</div>`;
+    }
+    function render(s){
+      const w=s.words;last=s;
+      const cards=STAGES.map(g=>stageCard(g,s.pipe[g[1]]));
+      const conn=([lbl,col])=>`<div class="arrow" style="--ac:${col}" aria-hidden="true"><span>${lbl}</span><i>────\></i></div>`;
+      $("pc").textContent = hx(s.pc ?? w[64]);
+      $("pipe").innerHTML=conn(FLOW[0])+cards[0]+conn(FLOW[1])+cards[1]+conn(FLOW[2])+cards[2]+conn(FLOW[3])+cards[3]+conn(FLOW[4]);
+      // registers
+      $("regs").innerHTML=Array.from({length:32},(_,i)=>{const v=w[i],c=prev&&prev.words[i]!==v?"chg":"";
+        return `<div class="reg ${v?"":"z"} ${c}"><em>x${i}</em><b>${fmt==="hex"?hx(v):sg(v)}</b></div>`}).join("");
+      $("mem").innerHTML=Array.from({length:32},(_,i)=>{const v=w[32+i],c=prev&&prev.words[32+i]!==v?"chg":"";
+        return `<div class="m ${v?"nz":""} ${c}"><em>[${(i*4).toString().padStart(3)}]</em><span>${fmt==="hex"?hx(v):sg(v)}</span></div>`}).join("");
+      $("cyc").textContent=s.cycles??"hw";
+      $("hlt").innerHTML=s.halted?'<b style="color:var(--ok)">halted</b>':"";
+      drawList(s.pipe);
+      prev=s;
+    }
+    const act=(p,msg)=>guard(async()=>{render(await api(p,{}));if(msg)toast(msg)});
+    $("conn").onclick=()=>guard(connect);
+    $("load").onclick=()=>guard(load);
+    $("step").onclick=()=>act("/api/step");
+    $("step10").onclick=()=>guard(async()=>{for(let i=0;i<10;i++)render(await api("/api/step",{}))});
+    $("run").onclick=()=>act("/api/run","Halt reached");
+    $("reset").onclick=()=>guard(async()=>{const r=await api("/api/reset",{});prev=null;render(r.words?r:await api("/api/dump",{}));toast("Processor reset")});
+    $("fmt").onclick=e=>{if(!e.target.dataset.f)return;fmt=e.target.dataset.f;[...$("fmt").children].forEach(b=>b.classList.toggle("a",b===e.target));if(last)render(last)};
+    addEventListener("keydown",e=>{if(e.ctrlKey&&e.key==="Enter"){e.preventDefault();$("load").click()}
+      else if(e.key==="F10"){e.preventDefault();$("step").click()}else if(e.key==="F5"){e.preventDefault();$("run").click()}});
+    guard(async()=>{await ports();await connect();await load()});
+    </script>
+  </body>
+</html>

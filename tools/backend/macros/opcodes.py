@@ -1,0 +1,24 @@
+NOP = 0x00000013          # addi x0, x0, 0
+
+# opcodes de la ALU (alu_opcodes.vh)
+ALU_ADD, ALU_SUB, ALU_AND, ALU_OR = 0, 1, 2, 3
+ALU_XOR, ALU_SLL, ALU_SRL, ALU_SRA = 4, 5, 6, 7
+ALU_SLT, ALU_SLTU, ALU_PASS_B = 8, 9, 10
+
+# ALU control codes (alu_control_op.vh)
+ALU_C_ADD   = 0b000
+ALU_C_SUB   = 0b001
+ALU_C_RTYPE = 0b010
+ALU_C_ITYPE = 0b011
+ALU_C_PASSB = 0b100
+
+# opcodes instructions
+OP_RTYPE  = 0b0110011
+OP_ITYPE  = 0b0010011
+OP_LOAD   = 0b0000011
+OP_STORE  = 0b0100011
+OP_BRANCH = 0b1100011
+OP_JAL    = 0b1101111
+OP_JALR   = 0b1100111
+OP_LUI    = 0b0110111
+OP_HALT   = 0b1110011

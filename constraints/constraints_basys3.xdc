@@ -1,12 +1,11 @@
 ## ==========================================================================
-## Constraints de EJEMPLO para Basys 3 (Artix-7 xc7a35tcpg236-1)
-## Revisar contra el master XDC de Digilent y tu placa real.
+## Constraints para Basys 3 (Artix-7 xc7a35tcpg236-1)
 ## ==========================================================================
 
 ## Clock 100 MHz (pin W5 en Basys3)
 set_property PACKAGE_PIN W5 [get_ports clk]
 set_property IOSTANDARD LVCMOS33 [get_ports clk]
-create_clock -period 10.000 -name sys_clk [get_ports clk]
+create_clock -period 10.000 -name clk [get_ports clk]
 
 ## Reset en boton central (BTNC = U18 en Basys3)
 set_property PACKAGE_PIN U18 [get_ports reset]

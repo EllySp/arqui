@@ -5,15 +5,10 @@
 // - 2 puertos de lectura asincronica (rs1, rs2) para el datapath
 // - 1 puerto de escritura sincrona (desde WB)
 // - 1 puerto extra de lectura asincronica para la DEBUG UNIT
-//
-// DETALLE CLAVE: la lectura tiene "bypass" de la escritura. Si WB esta
-// escribiendo x5 en este mismo ciclo y ID quiere leer x5, le devolvemos
-// directamente el dato que se esta escribiendo. Esto evita un riesgo de
-// datos entre una instruccion en WB y otra en ID (distancia 3), sin tener
-// que escribir en el flanco negativo del clock.
 // ============================================================================
 module register_file (
     input             clk,
+    input             reset,       // limpia todos los registros
     input             we,          // write enable (ya viene AND clock_enable)
     input      [4:0]  waddr,       // rd (desde MEM/WB)
     input      [31:0] wdata,       // dato a escribir
@@ -27,8 +22,7 @@ module register_file (
 
 reg [31:0] regs [0:31];
 
-// Inicializacion (solo tiene efecto en simulacion y al configurar la FPGA;
-// en hardware real el reset de registros lo hace el propio programa)
+// Inicializacion para simulacion y configuracion de la FPGA.
 integer i;
 initial begin
     for (i = 0; i < 32; i = i + 1)
@@ -37,7 +31,10 @@ end
 
 // Escritura sincrona. x0 jamas se escribe.
 always @(posedge clk) begin
-    if (we && (waddr != 5'd0))
+    if (reset) begin
+        for (i = 0; i < 32; i = i + 1)
+            regs[i] <= 32'd0;
+    end else if (we && (waddr != 5'd0))
         regs[waddr] <= wdata;
 end
 

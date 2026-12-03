@@ -1,13 +1,7 @@
 # ============================================================================
-# TEST 3: saltos y branches - beq, bne, jal, jalr, lui
+# TEST: saltos y branches - 
+# Probamos las siguientes instrucciones: beq, bne, jal, jalr, lui
 # Cuenta del 1 al 5 con un loop, llama una subrutina y vuelve.
-# Resultado esperado (verificado con pipeline_sim.py, 44 ciclos):
-#   x1 = 0x24 (jal le escribe la direccion de retorno; NADIE la restaura,
-#             queda con ese valor - es lo que hace "ra" en RISC-V real)
-#   x5 = 5 (contador final)
-#   x6 = 15 (suma 5+4+3+2+1; el addi x6,-1 del camino no tomado NO corre)
-#   x10 = 42 (puesto por la subrutina)
-#   x11 = 111 (puesto al volver de la subrutina)
 # ============================================================================
 
     addi x5, x0, 0           # contador = 0
@@ -17,7 +11,7 @@
 loop:
     addi x5, x5, 1           # contador++
     add  x6, x6, x5          # acumulador += contador
-    bne  x5, x7, loop        # si contador != 5, seguir  (branch hacia atras)
+    bne  x5, x7, loop        # si el contador != 5, seguir  (branch hacia atras)
 
     beq  x5, x7, fin_loop    # tiene que saltar (son iguales)
     addi x6, x0, -1          # NO deberia ejecutarse (queda en el camino)

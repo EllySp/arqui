@@ -1,11 +1,10 @@
 `timescale 1ns / 1ps
 // ============================================================================
-// Memoria de instrucciones (program memory)
+// Memoria de instrucciones 
 // - Lectura ASINCRONICA usando el PC (el procesador la lee en IF)
 // - Escritura SINCRONA desde la DEBUG UNIT (carga del programa por UART)
 //
-// Se indexa por palabra: PC es direccion de byte, se usa pc[MSB:2].
-// Para simulacion se puede precargar con $readmemh (ver sim/tb_processor.v).
+// Se indexa por palabra: el PC es la direccion del byte, se usa pc[MSB:2].
 // ============================================================================
 module instruction_memory #(
     parameter DEPTH_WORDS = 256                     // 256 x 4 bytes = 1 KB
@@ -22,12 +21,12 @@ module instruction_memory #(
 
 localparam AW = $clog2(DEPTH_WORDS);                // bits de direccion de palabra
 
-reg [31:0] mem [0:DEPTH_WORDS-1];
+(* ram_style = "distributed" *) reg [31:0] mem [0:DEPTH_WORDS-1];
 
-// Precarga opcional para simulacion (comentar en el bitstream final;
-// en la FPGA el programa se carga por UART con la debug unit)
+// Precarga opcional para simulacion
 // initial $readmemh("program.hex", mem);
 
+// Descarta los 2 LSB de pc para asegurar que la lectura se alinee a palabras de 4 bytes
 assign instr = mem[pc[AW+1:2]];
 
 always @(posedge clk) begin

@@ -1,9 +1,5 @@
 `timescale 1ns / 1ps
-// ============================================================================
-// Latch ID/EX: el mas cargado de senales. Lleva datos + control.
-// - flush mete una burbuja: TODAS las senales de control en 0
-//   (equivale a un NOP: no escribe registros ni memoria, no salta)
-// ============================================================================
+
 module id_ex (
     input             clk,
     input             reset,
