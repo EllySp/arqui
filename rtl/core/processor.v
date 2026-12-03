@@ -245,7 +245,7 @@ hazard_unit hu (
 // ============================ Latch ID/EX =================================
 // burbuja cuando hay stall (load-use) o cuando un salto tomado mata la
 // instruccion que venia atras
-assign id_ex_flush = pc_src || stall;
+assign id_ex_flush = pc_src || stall || (if_id_instr == 32'h00000013);
 
 id_ex latch_id_ex (
     .clk             (clk),

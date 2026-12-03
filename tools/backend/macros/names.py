@@ -1,0 +1,18 @@
+LATCH_NAMES = [
+    "PC actual",
+    "IF/ID: PC",
+    "IF/ID: instruccion",
+    "ID/EX: PC",
+    "ID/EX: dato rs1",
+    "ID/EX: dato rs2",
+    "ID/EX: inmediato",
+    "ID/EX: control (packed)",
+    "EX/MEM: resultado ALU",
+    "EX/MEM: dato store",
+    "EX/MEM: control (packed)",
+    "MEM/WB: resultado ALU",
+    "MEM/WB: dato memoria",
+    "WB: dato final a escribir",
+    "EX/MEM: PC",
+    "MEM/WB: PC",
+]
